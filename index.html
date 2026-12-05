@@ -153,6 +153,15 @@
   .bar-lbl{font-size:9px;color:var(--muted);height:12px;line-height:12px}
   .cat-row{margin-top:10px}
 
+  /* ---------- крупный прогресс цели ---------- */
+  .goal-big{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
+  .goal-big .muted{font-size:14px;font-weight:600}
+  .goal-big.ok{color:var(--ok)}
+  .progress.goal-bar > i{background:var(--warn)}
+  .progress.goal-bar.ok > i{background:var(--ok)}
+  .money-pos{color:var(--ok)}
+  .income-tag{color:var(--ok);font-weight:700}
+
   /* ---------- календарь месяца ---------- */
   .cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
   .cal-title{font-size:22px;font-weight:800;text-transform:capitalize;line-height:1.2}
@@ -172,6 +181,10 @@
   .cal-ev.shift{background:rgba(37,99,235,.18);color:var(--brand)}
   .cal-ev.shift .t{display:block;font-variant-numeric:tabular-nums}
   .cal-ev.shift .p{display:block;font-weight:500;opacity:.85}
+  /* доходы — зелёным */
+  .cal-ev.income{background:rgba(22,163,74,.16);color:var(--ok)}
+  /* обязательные платежи — оранжевым */
+  .cal-ev.bill{background:rgba(217,119,6,.16);color:var(--warn)}
   .cal-dot{position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--bad)}
   .cal-more{font-size:9px;color:var(--muted);padding:0 4px}
   .cal-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
@@ -247,6 +260,11 @@
       <div class="card" style="margin-top:14px" id="todayProgress"></div>
 
       <div class="card" style="margin-top:14px" id="rentGoal"></div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="row spread"><h3>Обязательные платежи</h3><button class="btn ghost small" data-goto="settings">Настроить</button></div>
+        <div id="billList" class="list"></div>
+      </div>
 
       <div class="two" style="margin-top:14px">
         <div class="card">
@@ -390,6 +408,8 @@
 
       <div class="grid cards" id="workKpis"></div>
 
+      <div class="card" style="margin-top:14px" id="normGoal"></div>
+
       <div class="card" style="margin-top:14px">
         <h3>Добавить смену</h3>
         <form id="shiftForm" class="form-grid">
@@ -417,7 +437,12 @@
         <form id="settingsForm" class="form-grid">
           <label>Ваше имя<input id="setName"></label>
           <label>Лимит на день, ₽<input id="setDailyLimit" type="number" min="0" step="50"></label>
-          <label>День зарплаты<input id="setSalaryDay" type="number" min="1" max="31"></label>
+          <label>Аванс: с<input id="setAdvanceFrom" type="number" min="1" max="31"></label>
+          <label>Аванс: по<input id="setAdvanceTo" type="number" min="1" max="31"></label>
+          <label>Зарплата: с<input id="setSalaryFrom" type="number" min="1" max="31"></label>
+          <label>Зарплата: по<input id="setSalaryTo" type="number" min="1" max="31"></label>
+          <label>Норма часов в месяц<input id="setNormHours" type="number" min="0" step="1"></label>
+          <label>Премия за норму, ₽<input id="setBonus" type="number" min="0" step="500"></label>
           <label>Отложено на квартиру, ₽<input id="setRentReserve" type="number" min="0" step="100"></label>
           <label>Сумма квартплаты, ₽<input id="setRentTarget" type="number" min="0" step="100"></label>
           <label>Срок квартиры (день месяца)<input id="setRentDay" type="number" min="1" max="31"></label>
@@ -430,6 +455,12 @@
           </label>
           <button class="btn primary" type="submit">Сохранить</button>
         </form>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <div class="row spread"><h3>Обязательные платежи</h3><button class="btn ghost small" id="addBill">+ платёж</button></div>
+        <p class="muted small" style="margin:6px 0 10px">Регулярные платежи со сроком: квартира, спортзал и т. п. Нажмите «Оплатить» — создастся расход и статус обновится.</p>
+        <div id="billSettingsList" class="list"></div>
       </div>
 
       <div class="two" style="margin-top:14px">
@@ -477,7 +508,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 0.5. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 0.6. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -576,6 +607,30 @@
     if(localISO(d) < todayISO()) d=new Date(y,m+1,clampDay(y,m+1,day));
     return d;
   }
+  // Ближайший приход денег с учётом двух окон: аванс (1–5) и зарплата (21–26).
+  // Если сейчас «внутри» окна — деньги уже должны были прийти, идём к следующему окну.
+  function nextIncomeWindow(){
+    const s = state.settings || {};
+    const advTo = Math.min(31, Math.max(1, Number(s.advanceTo)||5));
+    const salFrom = Math.max(1, Number(s.salaryFrom)||21);
+    const salTo = Math.min(31, Math.max(1, Number(s.salaryTo)||26));
+    const today = todayISO();
+    const now = new Date();
+    // кандидаты: конец окна аванса и конец окна зарплаты — в этом и следующих двух месяцах
+    const cands = [];
+    for(let add=0; add<=2; add++){
+      const base = new Date(now.getFullYear(), now.getMonth()+add, 1);
+      const y = base.getFullYear(), mo = base.getMonth();
+      cands.push({ kind:'Аванс',    date: new Date(y, mo, Math.min(advTo, new Date(y, mo+1, 0).getDate())) });
+      cands.push({ kind:'Зарплата', date: new Date(y, mo, Math.min(salTo, new Date(y, mo+1, 0).getDate())) });
+    }
+    for(const c of cands){
+      if(salFrom>0 && c.kind==='Зарплата' && c.date.getDate() < salFrom) continue;
+      const iso = localISO(c.date);
+      if(iso >= today) return { kind:c.kind, date:iso, days: daysBetween(today, iso) };
+    }
+    return { kind:'Зарплата', date: localISO(cands[cands.length-1].date), days: 0 };
+  }
   function daysBetween(a,b){ return Math.max(0, Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00'))/86400000)); }
   function shiftHours(s){
     const [sh,sm]=String(s.start||'0:0').split(':').map(Number), [eh,em]=String(s.end||'0:0').split(':').map(Number);
@@ -622,7 +677,52 @@
   function validState(d){ return !!(d && typeof d==='object' && d.settings && Array.isArray(d.accounts) && Array.isArray(d.transactions)); }
   function normalize(d){
     if(!d.tasks) d.tasks=[]; if(!d.shifts) d.shifts=[]; if(!d.categories) d.categories=[];
+    if(!Array.isArray(d.bills)) d.bills=[];
+    if(!Array.isArray(d.billPayments)) d.billPayments=[];
     return d;
+  }
+
+  // ---------- обязательные платежи ----------
+  // Платёж: {id, name, amount, dueDay, categoryId}. Периодичность — каждый месяц.
+  // Оплата фиксируется в billPayments: {id, billId, month:'YYYY-MM', txId}
+  function billsForMonth(m){
+    return state.bills.filter(b=>!b.from || b.from<=m);
+  }
+  function isBillPaid(bill, m){
+    return state.billPayments.some(p=>p.billId===bill.id && p.month===m);
+  }
+  // какие обязательные платежи приходятся на конкретный день (для календаря)
+  function duePaymentsFor(iso){
+    const m = iso.slice(0,7);
+    const day = Number(iso.slice(8,10));
+    return billsForMonth(m).filter(b=>{
+      const lastDay = new Date(Number(m.slice(0,4)), Number(m.slice(5,7)), 0).getDate();
+      const due = Math.min(Number(b.dueDay)||1, lastDay);
+      return due===day;
+    });
+  }
+  function billStatus(bill, m){
+    const paid = isBillPaid(bill, m);
+    if(paid) return { kind:'paid', text:'Оплачено' };
+    const today = todayISO();
+    const lastDay = new Date(Number(m.slice(0,4)), Number(m.slice(5,7)), 0).getDate();
+    const due = localISO(new Date(Number(m.slice(0,4)), Number(m.slice(5,7))-1, Math.min(Number(bill.dueDay)||1, lastDay)));
+    if(due < today) return { kind:'overdue', text:'Просрочено', due };
+    const d = daysBetween(today, due);
+    return { kind: d<=3 ? 'soon' : 'wait', text: d===0 ? 'Срок сегодня' : `Осталось ${d} дн.`, due };
+  }
+  // отметить платёж оплаченным: создаём реальный расход и запись об оплате
+  function markBillPaid(bill, m){
+    if(isBillPaid(bill, m)) return;
+    const acc = state.accounts.find(a=>a.type!=='receivable') || state.accounts[0];
+    if(!acc) return notify('Сначала добавьте счёт');
+    const lastDay = new Date(Number(m.slice(0,4)), Number(m.slice(5,7)), 0).getDate();
+    const date = m+'-'+String(Math.min(Number(bill.dueDay)||1, lastDay)).padStart(2,'0');
+    const tx = { id:uid(), date, kind:'expense', amount:Number(bill.amount)||0,
+      accountId:acc.id, categoryId:bill.categoryId||null, note:bill.name, planned:false };
+    state.transactions.push(tx);
+    state.billPayments.push({ id:uid(), billId:bill.id, month:m, txId:tx.id });
+    commit(); notify('Оплачено: '+bill.name);
   }
   function getItem(key){ try{ return localStorage.getItem(key); }catch(e){ storageOK=false; return null; } }
   function setItem(key, val){ try{ localStorage.setItem(key, val); return true; }catch(e){ storageOK=false; $('storageBanner').style.display='block'; return false; } }
@@ -725,8 +825,8 @@
     const spend=spendableBalance();
     const plannedUpcoming=state.transactions.filter(t=>t.planned && t.kind==='expense' && t.date>=today).reduce((s,t)=>s+Number(t.amount||0),0);
     const afterPlans=spend-plannedUpcoming;
-    const salaryDate=nextSalaryDate(Number(state.settings.salaryDay)||26);
-    const days=daysBetween(today, localISO(salaryDate));
+    const nextIncome = nextIncomeWindow();
+    const days = nextIncome.days;
     const safeDaily = days>0 ? Math.max(0, afterPlans/days) : 0;
     const todaySpent=sumTx(state.transactions.filter(t=>t.date===today),'expense',false);
     const tasksToday=state.tasks.filter(t=>t.date===today);
@@ -753,9 +853,9 @@
       : `до ${fmtDate(localISO(rentDeadline))} (${daysToRent} дн.)`;
 
     $('kpis').innerHTML = [
-      kpi('Свободно до зарплаты', money(freeUntilSalary), 'без отложенного на квартиру'),
+      kpi('Свободно до прихода', money(freeUntilSalary), `без отложенного на квартиру`),
       kpi('Отложено на квартиру', money(rentReserve), rentGoalHint),
-      kpi('В день до зарплаты', money(safeDaily), `осталось ${days} дн.`),
+      kpi('В день до прихода', money(safeDaily), `${nextIncome.kind.toLowerCase()} ${fmtDate(nextIncome.date)} · ${days} дн.`),
       kpi('Лимит на сегодня', money(state.settings.dailyLimit), `факт сегодня: ${money(todaySpent)}`),
       kpi('Задачи сегодня', `${doneToday}/${tasksToday.length}`, 'выполнено / всего'),
       kpi('Ближайшая смена', nextShift ? fmtDate(nextShift.date) : '—', nextShift ? `${nextShift.start}–${nextShift.end}` : 'нет запланированных смен')
@@ -836,18 +936,63 @@
         <div class="progress"><i style="width:${pct}%"></i></div></div>`;
     }).join('') : '<div class="empty">В этом месяце расходов ещё нет.</div>';
     renderRentGoal();
+    renderBills();
   }
 
-  // прогресс цели «квартплата»
+  // обязательные платежи: список на главной
+  function renderBills(){
+    const box=$('billList'); if(!box) return;
+    const m = monthISO();
+    const bills = billsForMonth(m);
+    if(!bills.length){
+      box.innerHTML='<div class="empty">Добавьте обязательные платежи: квартплата, спортзал и т. п.</div>';
+      return;
+    }
+    const sorted = bills.slice().sort((a,b)=>(Number(a.dueDay)||1)-(Number(b.dueDay)||1));
+    box.innerHTML = sorted.map(b=>{
+      const st = billStatus(b, m);
+      const chipCls = st.kind==='paid' ? 'ok' : st.kind==='overdue' ? 'bad' : st.kind==='soon' ? 'warn' : '';
+      return `<div class="item">
+        <div><div class="title">${esc(b.name)}</div>
+          <div class="muted small">${money(b.amount)} · до ${Number(b.dueDay)||1}-го</div></div>
+        <div class="row">
+          <span class="chip ${chipCls}">${esc(st.text)}</span>
+          ${st.kind==='paid' ? '' : `<button class="btn primary small" data-pay-bill="${b.id}">Оплатить</button>`}
+        </div>
+      </div>`;
+    }).join('');
+  }
+
+  // прогресс цели «квартплата» — крупно, чтобы было видно с телефона
   function renderRentGoal(){
     const box=$('rentGoal'); if(!box) return;
     const target = Number(state.settings.rentTarget)||0;
     const saved = Number(state.settings.rentReserve)||0;
-    if(target<=0){ box.innerHTML='<div class="empty">Задайте сумму квартплаты и сумму отложенного в Настройках.</div>'; return; }
-    const pct = Math.min(100, Math.round(saved/target*100));
-    box.innerHTML = `<div class="row spread"><b>Квартплата</b><span class="muted small">${money(saved)} / ${money(target)}</span></div>
-      <div class="progress ${pct>=100?'':'warn'}"><i style="width:${pct}%"></i></div>
-      <div class="muted small">${pct>=100 ? 'Цель собрана' : 'Осталось ' + money(Math.max(0,target-saved))}</div>`;
+    if(target<=0 && saved<=0){
+      box.innerHTML='<h3>Квартплата</h3><div class="empty">Укажите сумму квартплаты и сколько уже отложено — в Настройках.</div>';
+      return;
+    }
+    const goal = target>0 ? target : saved;   // если цель не задана, считаем её равной отложенному
+    const pctRaw = goal>0 ? saved/goal*100 : 0;
+    const pct = Math.min(100, Math.round(pctRaw));
+    const full = saved >= goal;
+    box.innerHTML = `
+      <div class="row spread" style="align-items:baseline">
+        <h3 style="margin:0">Квартплата</h3>
+        <span class="goal-big ${full?'ok':''}">${money(saved)} <span class="muted">из ${money(goal)}</span></span>
+      </div>
+      <div class="progress goal-bar ${full?'ok':''}" style="height:14px;margin-top:10px"><i style="width:${pct}%"></i></div>
+      <div class="row spread" style="margin-top:8px">
+        <span class="muted small">${full ? 'Собрано полностью' : 'Отложено ' + pct + '% · осталось ' + money(Math.max(0, goal-saved))}</span>
+        <button class="btn ghost small" id="rentEdit" type="button">Изменить сумму</button>
+      </div>`;
+    const btn=$('rentEdit');
+    if(btn) btn.addEventListener('click', async()=>{
+      const raw = await askPrompt('Сколько уже отложено на квартиру, ₽', String(saved), 'Квартплата');
+      if(raw===null) return;
+      state.settings.rentReserve = Number(raw)||0;
+      clearDraft($('settingsForm')); commit(); notify('Обновлено');
+    });
   }
 
   // ---------- деньги ----------
@@ -958,10 +1103,18 @@
       shifts.slice(0,2).forEach(s=>{
         const hours = shiftHours(s);
         const pay = hours*(Number(s.rate)||0);
-        const place = String(s.place||'').trim();
-        evs.push(`<div class="cal-ev shift" title="${esc(place ? place+' · ' : '')}${esc(s.start)}–${esc(s.end)}"><span class="t">${esc(s.start)}–${esc(s.end)}</span><span class="p">${hours.toFixed(1)} ч${pay? ' · '+money(pay):''}</span></div>`);
+        evs.push(`<div class="cal-ev shift" title="${esc(s.start)}–${esc(s.end)}"><span class="t">${esc(s.start)}–${esc(s.end)}</span><span class="p">${hours.toFixed(1)} ч${pay? ' · '+money(pay):''}</span></div>`);
       });
-      if(!shifts.length){
+      // доходы — зелёным
+      const incomes = state.transactions.filter(t=>t.kind==='income' && !t.planned && t.date===iso);
+      incomes.slice(0,2).forEach(t=>{
+        evs.push(`<div class="cal-ev income" title="${esc(t.note||catName(t.categoryId))}">+${money(t.amount)}</div>`);
+      });
+      // обязательные платежи со сроком в этот день
+      duePaymentsFor(iso).forEach(p=>{
+        evs.push(`<div class="cal-ev bill" title="${esc(p.name)}">${esc(p.name)} · ${money(p.amount)}</div>`);
+      });
+      if(!shifts.length && !incomes.length){
         tasks.slice(0,2).forEach(t=>{
           evs.push(`<div class="cal-ev" style="background:var(--chip-bg);color:var(--muted)">${esc(t.title)}</div>`);
         });
@@ -1027,13 +1180,40 @@
     const shifts=state.shifts.filter(s=>s.date.slice(0,7)===m).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
     const hours=shifts.reduce((s,x)=>s+shiftHours(x),0);
     const pay=shifts.reduce((s,x)=>s+shiftHours(x)*(Number(x.rate)||0),0);
+    // норма и премия: премия НЕ входит в общий доход — показываем отдельной строкой
+    const norm = Number(state.settings.normHours)||0;
+    const bonus = Number(state.settings.bonus)||0;
+    const normReached = norm>0 && hours>=norm;
+    const hoursLeft = Math.max(0, norm-hours);
+    const normPct = norm>0 ? Math.min(100, Math.round(hours/norm*100)) : 0;
     $('workKpis').innerHTML=[
       kpi('Смен', shifts.length, monthName(m)),
-      kpi('Часов', hours.toFixed(1), 'за месяц'),
-      kpi('Ожидаемый доход', money(pay), 'по ставке за час')
+      kpi('Часов', hours.toFixed(1), norm>0 ? `норма ${norm} ч · ${normPct}%` : 'за месяц'),
+      kpi('Доход по сменам', money(pay), 'по ставке за час'),
+      kpi('Премия за норму', normReached ? money(bonus) : money(0),
+          norm>0 ? (normReached ? 'норма выполнена — отдельно от дохода' : `до премии осталось ${hoursLeft.toFixed(1)} ч`) : 'укажите норму в Настройках')
     ].join('');
+
+    // прогресс к норме часов
+    const box=$('normGoal');
+    if(box){
+      if(norm<=0){
+        box.innerHTML='<h3>Норма часов</h3><div class="empty">Укажите норму часов в Настройках.</div>';
+      }else{
+        box.innerHTML=`
+          <div class="row spread" style="align-items:baseline">
+            <h3 style="margin:0">Норма часов</h3>
+            <span class="goal-big ${normReached?'ok':''}">${hours.toFixed(0)} <span class="muted">из ${norm} ч</span></span>
+          </div>
+          <div class="progress goal-bar ${normReached?'ok':''}" style="height:14px;margin-top:10px"><i style="width:${normPct}%"></i></div>
+          <div class="muted small" style="margin-top:8px">${normReached
+            ? `Норма выполнена · премия +${money(bonus)} (в общий доход не входит)`
+            : `До премии +${money(bonus)} осталось ${hoursLeft.toFixed(1)} ч`}</div>`;
+      }
+    }
+
     $('shiftList').innerHTML = shifts.length ? `<table class="table"><thead><tr><th>Дата</th><th>Время</th><th>Часы</th><th>Доход</th><th></th></tr></thead><tbody>`+
-      shifts.map(s=>`<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.start)}–${esc(s.end)}</td><td>${shiftHours(s).toFixed(1)}</td><td>${money(shiftHours(s)*(Number(s.rate)||0))}</td><td><button class="btn danger small" data-del-shift="${s.id}" title="Удалить">×</button></td></tr>`).join('')+
+      shifts.map(s=>`<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.start)}–${esc(s.end)}</td><td>${shiftHours(s).toFixed(1)}</td><td class="money-pos">${money(shiftHours(s)*(Number(s.rate)||0))}</td><td><button class="btn danger small" data-del-shift="${s.id}" title="Удалить">×</button></td></tr>`).join('')+
       '</tbody></table>' : '<div class="empty">Смен за месяц нет.</div>';
   }
 
@@ -1063,7 +1243,12 @@
   function renderSettings(){
     $('setName').value=state.settings.name||'';
     $('setDailyLimit').value=state.settings.dailyLimit||0;
-    $('setSalaryDay').value=state.settings.salaryDay||26;
+    $('setAdvanceFrom').value=state.settings.advanceFrom||1;
+    $('setAdvanceTo').value=state.settings.advanceTo||5;
+    $('setSalaryFrom').value=state.settings.salaryFrom||21;
+    $('setSalaryTo').value=state.settings.salaryTo||26;
+    $('setNormHours').value=state.settings.normHours||183;
+    $('setBonus').value=state.settings.bonus||10000;
     $('setRentReserve').value=state.settings.rentReserve||0;
     $('setRentTarget').value=state.settings.rentTarget||0;
     $('setRentDay').value=state.settings.rentDay||10;
@@ -1076,7 +1261,17 @@
       <button class="btn danger small" data-del-category="${c.id}" title="Удалить">×</button></div>`).join('') || '<div class="empty">Категорий нет.</div>';
     $('sampleBanner').style.display = sampleActive ? '' : 'none';
     if($('clearSample')) $('clearSample').disabled = !storageOK;
+    renderBillSettings();
     renderBackups();
+  }
+
+  function renderBillSettings(){
+    const box=$('billSettingsList'); if(!box) return;
+    box.innerHTML = state.bills.length ? state.bills.map(b=>`
+      <div class="item"><div><div class="title">${esc(b.name)}</div>
+        <div class="muted small">${money(b.amount)} · каждый месяц до ${Number(b.dueDay)||1}-го ${b.categoryId?'· '+esc(catName(b.categoryId)):''}</div></div>
+      <button class="btn danger small" data-del-bill="${b.id}" title="Удалить">×</button></div>`).join('')
+      : '<div class="empty">Пока нет обязательных платежей.</div>';
   }
 
   function renderAll(){
@@ -1235,7 +1430,13 @@
     lockSubmit($('settingsForm'));
     state.settings.name=$('setName').value.trim();
     state.settings.dailyLimit=Number($('setDailyLimit').value)||0;
-    state.settings.salaryDay=Math.min(31,Math.max(1,Number($('setSalaryDay').value)||26));
+    const clampDayInput = (v,def)=>Math.min(31,Math.max(1,Number(v)||def));
+    state.settings.advanceFrom = clampDayInput($('setAdvanceFrom').value, 1);
+    state.settings.advanceTo   = clampDayInput($('setAdvanceTo').value, 5);
+    state.settings.salaryFrom  = clampDayInput($('setSalaryFrom').value, 21);
+    state.settings.salaryTo    = clampDayInput($('setSalaryTo').value, 26);
+    state.settings.normHours   = Number($('setNormHours').value)||0;
+    state.settings.bonus       = Number($('setBonus').value)||0;
     state.settings.rentReserve=Number($('setRentReserve').value)||0;
     state.settings.rentTarget=Number($('setRentTarget').value)||0;
     state.settings.rentDay=Math.min(31,Math.max(1,Number($('setRentDay').value)||10));
@@ -1258,6 +1459,19 @@
     state.categories.push({id:uid(),name:name.trim(),kind,budget}); commit(); notify('Категория добавлена');
   });
 
+  $('addBill').addEventListener('click',async()=>{
+    const name=await askPrompt('Название платежа (например, Спортзал):','','Обязательный платёж'); if(!name) return;
+    const amountRaw=await askPrompt('Сумма, ₽','0','Сумма платежа'); if(amountRaw===null) return;
+    const amount=Number(amountRaw)||0;
+    if(!(amount>0)) return notify('Сумма должна быть больше нуля');
+    const dayRaw=await askPrompt('До какого числа месяца платить','1','Срок'); if(dayRaw===null) return;
+    const dueDay=Math.min(31,Math.max(1,Number(dayRaw)||1));
+    const catRaw=await askPrompt('Категория расхода (можно оставить пустым)','','Категория','например: Жильё или Здоровье');
+    const cat = state.categories.find(c=>c.kind==='expense' && c.name.toLowerCase()===(catRaw||'').trim().toLowerCase());
+    state.bills.push({ id:uid(), name:name.trim(), amount, dueDay, categoryId: cat ? cat.id : null });
+    commit(); notify('Платёж добавлен');
+  });
+
   document.addEventListener('click',async e=>{
     const delTx=e.target.closest('[data-del-tx]')?.dataset.delTx;
     const delTask=e.target.closest('[data-del-task]')?.dataset.delTask;
@@ -1265,6 +1479,8 @@
     const delShift=e.target.closest('[data-del-shift]')?.dataset.delShift;
     const delAcc=e.target.closest('[data-del-account]')?.dataset.delAccount;
     const delCat=e.target.closest('[data-del-category]')?.dataset.delCategory;
+    const delBill=e.target.closest('[data-del-bill]')?.dataset.delBill;
+    const payBill=e.target.closest('[data-pay-bill]')?.dataset.payBill;
     const restIdx=e.target.closest('[data-restore-backup]')?.dataset.restoreBackup;
     const viewIdx=e.target.closest('[data-view-backup]')?.dataset.viewBackup;
 
@@ -1274,6 +1490,13 @@
     if(delShift){ if(await askConfirm('Удалить смену?')){ state.shifts=state.shifts.filter(s=>s.id!==delShift); commit(); notify('Смена удалена'); } }
     if(delAcc){ if(await askConfirm('Удалить счёт? Операции с ним останутся, но будут без счёта.')){ state.accounts=state.accounts.filter(a=>a.id!==delAcc); commit(); notify('Счёт удалён'); } }
     if(delCat){ if(await askConfirm('Удалить категорию?')){ state.categories=state.categories.filter(c=>c.id!==delCat); commit(); notify('Категория удалена'); } }
+    if(delBill){ if(await askConfirm('Удалить этот обязательный платёж?')){ state.bills=state.bills.filter(b=>b.id!==delBill); commit(); notify('Платёж удалён'); } }
+    if(payBill){
+      const bill=state.bills.find(b=>b.id===payBill);
+      if(bill && await askConfirm(`Отметить оплаченным «${bill.name}» на ${money(bill.amount)}? Создастся расход.`,'Оплата')){
+        markBillPaid(bill, monthISO());
+      }
+    }
 
     if(restIdx!==undefined){
       const b=readBackups()[Number(restIdx)];
@@ -1391,7 +1614,9 @@
   const NAMES = { txAmount:'amount', txDate:'date', txAccount:'account', txToAccount:'toAccount', txCategory:'category', txNote:'note', txPlanned:'planned',
     taskTitle:'title', taskTime:'time', taskDuration:'duration', taskPriority:'priority',
     shiftDate:'date', shiftStart:'start', shiftEnd:'end', shiftRate:'rate', shiftNote:'note',
-    setName:'name', setDailyLimit:'dailyLimit', setSalaryDay:'salaryDay', setRentReserve:'rentReserve', setRentTarget:'rentTarget', setRentDay:'rentDay' };
+    setName:'name', setDailyLimit:'dailyLimit', setAdvanceFrom:'advanceFrom', setAdvanceTo:'advanceTo',
+    setSalaryFrom:'salaryFrom', setSalaryTo:'salaryTo', setNormHours:'normHours', setBonus:'bonus',
+    setRentReserve:'rentReserve', setRentTarget:'rentTarget', setRentDay:'rentDay' };
   Object.entries(NAMES).forEach(([id,name])=>{ const el=$(id); if(el && !el.name) el.name=name; });
   initDrafts();
   DRAFT_FORMS.forEach(id=>{ const f=$(id); if(f) restoreDraft(f); });
