@@ -1,0 +1,59 @@
+{
+  "name": "Мой порядок — деньги, день, работа",
+  "short_name": "Мой порядок",
+  "description": "Личный учёт денег, задач и рабочих смен. Данные хранятся только на вашем устройстве.",
+  "lang": "ru",
+  "dir": "ltr",
+  "id": "/My-quest/",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui", "browser"],
+  "orientation": "portrait-primary",
+  "background_color": "#f4f6fb",
+  "theme_color": "#2563eb",
+  "categories": ["finance", "productivity", "lifestyle"],
+  "icons": [
+    {
+      "src": "icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Добавить расход",
+      "short_name": "Расход",
+      "description": "Быстро записать расход",
+      "url": "./index.html?action=expense",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Задачи на сегодня",
+      "short_name": "День",
+      "description": "Открыть план дня",
+      "url": "./index.html?action=day",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    },
+    {
+      "name": "Добавить смену",
+      "short_name": "Смена",
+      "description": "Быстро записать рабочую смену",
+      "url": "./index.html?action=shift",
+      "icons": [{ "src": "icon-192.png", "sizes": "192x192", "type": "image/png" }]
+    }
+  ]
+}
