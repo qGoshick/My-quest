@@ -1,3 +1,148 @@
+"""
+Генератор иконок PWA для «Мой порядок».
+Создаёт icon-192.png, icon-512.png, icon-512-maskable.png, icon-180.png (Apple) и apple-splash-white.png.
+Рисуем вручную: скруглённый квадрат с синим фоном и белым знаком «списка/порядка».
+Запускать: python build-icons.py <папка_проекта>
+"""
+import sys
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFilter
+
+BRAND = (37, 99, 235)      # #2563eb — тот же синий, что --brand в приложении
+BRAND_DARK = (29, 78, 216) # чуть темнее для градиента
+WHITE = (255, 255, 255)
+
+
+def rounded_rect_mask(size: int, radius_ratio: float = 0.22) -> Image.Image:
+    """Маска со скруглёнными углами (как у иконок на Android/iOS)."""
+    mask = Image.new("L", (size, size), 0)
+    draw = ImageDraw.Draw(mask)
+    r = int(size * radius_ratio)
+    draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=r, fill=255)
+    return mask
+
+
+def vertical_gradient(size: int, top: tuple, bottom: tuple) -> Image.Image:
+    img = Image.new("RGB", (1, size))
+    px = img.load()
+    for y in range(size):
+        t = y / max(1, size - 1)
+        px[0, y] = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
+    return img.resize((size, size), Image.BICUBIC)
+
+
+def draw_logo(canvas: Image.Image, size: int, full_bleed: bool = False) -> Image.Image:
+    """
+    Рисует знак «галочки-списка» по центру холста.
+    full_bleed=True — фон во весь квадрат без скруглений (для maskable-иконки,
+    где система сама обрежет края; важный контент держим в безопасной зоне ~80%).
+    """
+    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+
+    if full_bleed:
+        bg = vertical_gradient(size, BRAND, BRAND_DARK).convert("RGBA")
+        img.paste(bg, (0, 0))
+        # безопасная зона: масштабируем знак чуть меньше, чтобы не оказался под обрезкой
+        content_scale = 0.72
+    else:
+        bg = vertical_gradient(size, BRAND, BRAND_DARK).convert("RGBA")
+        img.paste(bg, (0, 0), rounded_rect_mask(size))
+        content_scale = 1.0
+
+    # ---- знак: карточка со строками + галочка ----
+    draw = ImageDraw.Draw(img)
+    s = size * content_scale
+    ox = (size - s) / 2  # смещение, если контент меньше холста
+
+    # белая карточка в центре
+    card_w = s * 0.52
+    card_h = s * 0.56
+    card_x = ox + (s - card_w) / 2
+    card_y = ox + (s - card_h) / 2
+    radius = s * 0.08
+    draw.rounded_rectangle(
+        (card_x, card_y, card_x + card_w, card_y + card_h),
+        radius=radius, fill=WHITE
+    )
+
+    # строки списка (серые полоски)
+    line_color = (203, 213, 225)  # светлый серый, как --line
+    pad = s * 0.075
+    line_h = s * 0.045
+    line_gap = s * 0.09
+    # три строки списка одинаковой длины (простой, читаемый на маленьком размере силуэт)
+    for i in range(3):
+        ly = card_y + pad + i * line_gap
+        lx2 = card_x + card_w - pad
+        draw.rounded_rectangle(
+            (card_x + pad * 1.9, ly, lx2, ly + line_h),
+            radius=line_h / 2, fill=line_color
+        )
+
+    # галочки слева (главная визуальная «идея» — порядок)
+    check_color = BRAND
+    for i in range(2):
+        cy = card_y + pad + i * line_gap + line_h / 2
+        cx = card_x + pad * 1.05
+        w = s * 0.028
+        h = s * 0.016
+        draw.line(
+            [(cx - w, cy), (cx - w * 0.2, cy + h), (cx + w, cy - h)],
+            fill=check_color, width=max(2, int(s * 0.012)), joint="curve"
+        )
+
+    return img
+
+
+def make_icon(size: int, out: Path, maskable: bool = False) -> None:
+    img = draw_logo(None, size, full_bleed=maskable)
+    # лёгкая тень, чтобы иконка не сливалась с фоном
+    if not maskable:
+        shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        sh = ImageDraw.Draw(shadow)
+        r = int(size * 0.22)
+        sh.rounded_rectangle(
+            (size * 0.04, size * 0.04, size * 0.96, size * 0.96),
+            radius=r, fill=(16, 24, 40, 70)
+        )
+        shadow = shadow.filter(ImageFilter.GaussianBlur(size * 0.03))
+        base = Image.new("RGBA", (size, size), (0, 0, 0, 0))
+        base.alpha_composite(shadow)
+        base.alpha_composite(img)
+        img_out = base
+    else:
+        img_out = img
+
+    # убеждаемся, что у PNG-RGB нет прозрачных артефактов
+    img_out = img_out.convert("RGBA")
+    img_out.save(out, "PNG", optimize=True)
+    print(f"  OK {out.name} ({size}x{size})")
+
+
+def make_splash(out: Path, size: int = 512) -> None:
+    """Лёгкая splash-картинка для Apple (белый фон + логотип)."""
+    img = Image.new("RGBA", (size, size), (255, 255, 255, 255))
+    logo = draw_logo(None, int(size * 0.42))
+    off = (size - logo.width) // 2
+    img.alpha_composite(logo, (off, off))
+    img.convert("RGB").save(out, "PNG", optimize=True)
+    print(f"  OK {out.name} ({size}x{size})")
+
+
+def main() -> None:
+    root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
+    print(f"Icon output -> {root}")
+    make_icon(192, root / "icon-192.png")
+    make_icon(512, root / "icon-512.png")
+    make_icon(512, root / "icon-512-maskable.png", maskable=True)
+    make_icon(180, root / "icon-180.png")
+    make_splash(root / "apple-splash-white.png")
+
+
+if __name__ == "__main__":
+    main()
+
 
 <!doctype html>
 <html lang="ru">
@@ -1227,148 +1372,3 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
-
-"""
-Генератор иконок PWA для «Мой порядок».
-Создаёт icon-192.png, icon-512.png, icon-512-maskable.png, icon-180.png (Apple) и apple-splash-white.png.
-Рисуем вручную: скруглённый квадрат с синим фоном и белым знаком «списка/порядка».
-Запускать: python build-icons.py <папка_проекта>
-"""
-import sys
-from pathlib import Path
-
-from PIL import Image, ImageDraw, ImageFilter
-
-BRAND = (37, 99, 235)      # #2563eb — тот же синий, что --brand в приложении
-BRAND_DARK = (29, 78, 216) # чуть темнее для градиента
-WHITE = (255, 255, 255)
-
-
-def rounded_rect_mask(size: int, radius_ratio: float = 0.22) -> Image.Image:
-    """Маска со скруглёнными углами (как у иконок на Android/iOS)."""
-    mask = Image.new("L", (size, size), 0)
-    draw = ImageDraw.Draw(mask)
-    r = int(size * radius_ratio)
-    draw.rounded_rectangle((0, 0, size - 1, size - 1), radius=r, fill=255)
-    return mask
-
-
-def vertical_gradient(size: int, top: tuple, bottom: tuple) -> Image.Image:
-    img = Image.new("RGB", (1, size))
-    px = img.load()
-    for y in range(size):
-        t = y / max(1, size - 1)
-        px[0, y] = tuple(int(top[i] + (bottom[i] - top[i]) * t) for i in range(3))
-    return img.resize((size, size), Image.BICUBIC)
-
-
-def draw_logo(canvas: Image.Image, size: int, full_bleed: bool = False) -> Image.Image:
-    """
-    Рисует знак «галочки-списка» по центру холста.
-    full_bleed=True — фон во весь квадрат без скруглений (для maskable-иконки,
-    где система сама обрежет края; важный контент держим в безопасной зоне ~80%).
-    """
-    img = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-
-    if full_bleed:
-        bg = vertical_gradient(size, BRAND, BRAND_DARK).convert("RGBA")
-        img.paste(bg, (0, 0))
-        # безопасная зона: масштабируем знак чуть меньше, чтобы не оказался под обрезкой
-        content_scale = 0.72
-    else:
-        bg = vertical_gradient(size, BRAND, BRAND_DARK).convert("RGBA")
-        img.paste(bg, (0, 0), rounded_rect_mask(size))
-        content_scale = 1.0
-
-    # ---- знак: карточка со строками + галочка ----
-    draw = ImageDraw.Draw(img)
-    s = size * content_scale
-    ox = (size - s) / 2  # смещение, если контент меньше холста
-
-    # белая карточка в центре
-    card_w = s * 0.52
-    card_h = s * 0.56
-    card_x = ox + (s - card_w) / 2
-    card_y = ox + (s - card_h) / 2
-    radius = s * 0.08
-    draw.rounded_rectangle(
-        (card_x, card_y, card_x + card_w, card_y + card_h),
-        radius=radius, fill=WHITE
-    )
-
-    # строки списка (серые полоски)
-    line_color = (203, 213, 225)  # светлый серый, как --line
-    pad = s * 0.075
-    line_h = s * 0.045
-    line_gap = s * 0.09
-    # три строки списка одинаковой длины (простой, читаемый на маленьком размере силуэт)
-    for i in range(3):
-        ly = card_y + pad + i * line_gap
-        lx2 = card_x + card_w - pad
-        draw.rounded_rectangle(
-            (card_x + pad * 1.9, ly, lx2, ly + line_h),
-            radius=line_h / 2, fill=line_color
-        )
-
-    # галочки слева (главная визуальная «идея» — порядок)
-    check_color = BRAND
-    for i in range(2):
-        cy = card_y + pad + i * line_gap + line_h / 2
-        cx = card_x + pad * 1.05
-        w = s * 0.028
-        h = s * 0.016
-        draw.line(
-            [(cx - w, cy), (cx - w * 0.2, cy + h), (cx + w, cy - h)],
-            fill=check_color, width=max(2, int(s * 0.012)), joint="curve"
-        )
-
-    return img
-
-
-def make_icon(size: int, out: Path, maskable: bool = False) -> None:
-    img = draw_logo(None, size, full_bleed=maskable)
-    # лёгкая тень, чтобы иконка не сливалась с фоном
-    if not maskable:
-        shadow = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        sh = ImageDraw.Draw(shadow)
-        r = int(size * 0.22)
-        sh.rounded_rectangle(
-            (size * 0.04, size * 0.04, size * 0.96, size * 0.96),
-            radius=r, fill=(16, 24, 40, 70)
-        )
-        shadow = shadow.filter(ImageFilter.GaussianBlur(size * 0.03))
-        base = Image.new("RGBA", (size, size), (0, 0, 0, 0))
-        base.alpha_composite(shadow)
-        base.alpha_composite(img)
-        img_out = base
-    else:
-        img_out = img
-
-    # убеждаемся, что у PNG-RGB нет прозрачных артефактов
-    img_out = img_out.convert("RGBA")
-    img_out.save(out, "PNG", optimize=True)
-    print(f"  OK {out.name} ({size}x{size})")
-
-
-def make_splash(out: Path, size: int = 512) -> None:
-    """Лёгкая splash-картинка для Apple (белый фон + логотип)."""
-    img = Image.new("RGBA", (size, size), (255, 255, 255, 255))
-    logo = draw_logo(None, int(size * 0.42))
-    off = (size - logo.width) // 2
-    img.alpha_composite(logo, (off, off))
-    img.convert("RGB").save(out, "PNG", optimize=True)
-    print(f"  OK {out.name} ({size}x{size})")
-
-
-def main() -> None:
-    root = Path(sys.argv[1] if len(sys.argv) > 1 else ".").resolve()
-    print(f"Icon output -> {root}")
-    make_icon(192, root / "icon-192.png")
-    make_icon(512, root / "icon-512.png")
-    make_icon(512, root / "icon-512-maskable.png", maskable=True)
-    make_icon(180, root / "icon-180.png")
-    make_splash(root / "apple-splash-white.png")
-
-
-if __name__ == "__main__":
-    main()
