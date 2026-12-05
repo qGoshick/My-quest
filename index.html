@@ -142,6 +142,17 @@
   .topbar-tools{display:flex;gap:8px;align-items:center}
   .theme-select{width:auto;padding:8px 10px;border-radius:12px;font-size:13px;font-weight:600;cursor:pointer}
 
+  /* ---------- графики ---------- */
+  .bars{display:flex;align-items:flex-end;gap:2px;height:120px;margin-top:6px}
+  .bar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;min-width:0;height:100%}
+  .bar-slot{flex:1;width:100%;display:flex;align-items:flex-end}
+  .bar{display:block;width:100%;background:var(--brand);border-radius:3px 3px 0 0;min-height:0;transition:height .2s}
+  .bar.future{background:var(--track)}
+  .bar.today{background:var(--brand);box-shadow:0 0 0 1px var(--ink) inset}
+  .bar.over{background:var(--bad)}
+  .bar-lbl{font-size:9px;color:var(--muted);height:12px;line-height:12px}
+  .cat-row{margin-top:10px}
+
   /* ---------- календарь месяца ---------- */
   .cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
   .cal-title{font-size:22px;font-weight:800;text-transform:capitalize;line-height:1.2}
@@ -232,6 +243,21 @@
       </div>
 
       <div class="grid cards" id="kpis"></div>
+
+      <div class="card" style="margin-top:14px" id="todayProgress"></div>
+
+      <div class="card" style="margin-top:14px" id="rentGoal"></div>
+
+      <div class="two" style="margin-top:14px">
+        <div class="card">
+          <h3>Расходы по дням месяца</h3>
+          <div id="chartDaily"></div>
+        </div>
+        <div class="card">
+          <h3>Куда уходят деньги</h3>
+          <div id="chartCats"></div>
+        </div>
+      </div>
 
       <div class="two" style="margin-top:14px">
         <div class="card">
@@ -370,7 +396,6 @@
           <label>Дата<input id="shiftDate" type="date" required></label>
           <label>Начало<input id="shiftStart" type="time" required value="09:00"></label>
           <label>Конец<input id="shiftEnd" type="time" required value="18:00"></label>
-          <label>Место<input id="shiftPlace" placeholder="необязательно"></label>
           <label>Ставка/час<input id="shiftRate" type="number" min="0" step="1" value="0"></label>
           <label>Заметка<input id="shiftNote" placeholder="необязательно"></label>
           <button class="btn primary" type="submit">Добавить</button>
@@ -393,6 +418,9 @@
           <label>Ваше имя<input id="setName"></label>
           <label>Лимит на день, ₽<input id="setDailyLimit" type="number" min="0" step="50"></label>
           <label>День зарплаты<input id="setSalaryDay" type="number" min="1" max="31"></label>
+          <label>Отложено на квартиру, ₽<input id="setRentReserve" type="number" min="0" step="100"></label>
+          <label>Сумма квартплаты, ₽<input id="setRentTarget" type="number" min="0" step="100"></label>
+          <label>Срок квартиры (день месяца)<input id="setRentDay" type="number" min="1" max="31"></label>
           <label>Тема
             <select id="setTheme">
               <option value="auto">как в системе</option>
@@ -449,7 +477,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 0.4. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 0.5. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -706,14 +734,43 @@
     const upcomingShifts=state.shifts.filter(s=>s.date>=today).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
     const nextShift=upcomingShifts[0];
 
+    // ---- финансы: отложенное и свободное до зарплаты ----
+    const rentReserve = Number(state.settings.rentReserve)||0;
+    const rentDay = Math.min(31, Math.max(1, Number(state.settings.rentDay)||10));
+    // сколько дней осталось до срока квартплаты в этом месяце (если уже прошло — до следующего)
+    const now = new Date();
+    const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+    const rentThisMonth = new Date(now.getFullYear(), now.getMonth(), Math.min(rentDay, lastDayOfMonth));
+    const rentDeadline = localISO(rentThisMonth) >= todayISO()
+      ? rentThisMonth
+      : new Date(now.getFullYear(), now.getMonth()+1, Math.min(rentDay, new Date(now.getFullYear(), now.getMonth()+2, 0).getDate()));
+    const daysToRent = daysBetween(todayISO(), localISO(rentDeadline));
+    const rentDone = rentReserve > 0 && daysToRent === 0;
+    // свободные деньги = баланс счётов минус отложенное на квартиру
+    const freeUntilSalary = spend - rentReserve;
+    const rentGoalHint = rentDone
+      ? 'срок сегодня — сумма готова'
+      : `до ${fmtDate(localISO(rentDeadline))} (${daysToRent} дн.)`;
+
     $('kpis').innerHTML = [
-      kpi('Доступно сейчас', money(spend), 'без долга, который ещё не вернули'),
-      kpi('После плановых платежей', money(afterPlans), `плановые расходы: ${money(plannedUpcoming)}`),
-      kpi('До зарплаты', days + ' дн.', `ориентир: ${money(safeDaily)} / день`),
+      kpi('Свободно до зарплаты', money(freeUntilSalary), 'без отложенного на квартиру'),
+      kpi('Отложено на квартиру', money(rentReserve), rentGoalHint),
+      kpi('В день до зарплаты', money(safeDaily), `осталось ${days} дн.`),
       kpi('Лимит на сегодня', money(state.settings.dailyLimit), `факт сегодня: ${money(todaySpent)}`),
       kpi('Задачи сегодня', `${doneToday}/${tasksToday.length}`, 'выполнено / всего'),
       kpi('Ближайшая смена', nextShift ? fmtDate(nextShift.date) : '—', nextShift ? `${nextShift.start}–${nextShift.end}` : 'нет запланированных смен')
     ].join('');
+
+    // строка прогресса: сколько потрачено сегодня от лимита
+    const pctToday = state.settings.dailyLimit>0 ? Math.min(100, Math.round(todaySpent/state.settings.dailyLimit*100)) : 0;
+    const todayBar = $('todayProgress');
+    if(todayBar){
+      const cls = pctToday>=100 ? 'bad' : pctToday>=80 ? 'warn' : '';
+      todayBar.innerHTML = `<div class="row spread"><b>Траты сегодня</b><span class="muted small">${money(todaySpent)} / ${money(state.settings.dailyLimit)}</span></div>
+        <div class="progress ${cls}"><i style="width:${pctToday}%"></i></div>
+        <div class="muted small">${todaySpent>state.settings.dailyLimit ? 'лимит превышен на ' + money(todaySpent-state.settings.dailyLimit) : 'до лимита осталось ' + money(Math.max(0, state.settings.dailyLimit-todaySpent))}</div>`;
+    }
+    renderFinanceCharts();
 
     $('todayTasks').innerHTML = tasksToday.length ? tasksToday.slice().sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')).map(t=>`
       <div class="item ${t.done?'done':''}">
@@ -723,7 +780,7 @@
 
     $('nextShifts').innerHTML = upcomingShifts.slice(0,3).map(s=>`
       <div class="item"><div><div class="title">${esc(fmtDate(s.date))} · ${esc(s.start)}–${esc(s.end)}</div>
-      <div class="muted small">${esc(s.place||'место не указано')} · ${shiftHours(s).toFixed(1)} ч</div></div>
+      <div class="muted small">${shiftHours(s).toFixed(1)} ч</div></div>
       <span class="chip brand">${money(shiftHours(s)*(Number(s.rate)||0))}</span></div>`).join('') || '<div class="empty">Смен пока нет.</div>';
 
     const planned=state.transactions.filter(t=>t.planned).sort((a,b)=>a.date.localeCompare(b.date)).slice(0,8);
@@ -733,6 +790,65 @@
       <span class="chip ${t.kind==='expense'?'warn':'ok'}">${t.kind==='expense'?'−':'+'}${money(t.amount)}</span></div>`).join('') || '<div class="empty">Плановых операций нет.</div>';
   }
   function kpi(label,value,hint){ return `<div class="card kpi"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="hint">${esc(hint||'')}</div></div>`; }
+
+  // ---------- графики на главной ----------
+  function renderFinanceCharts(){
+    const daily=$('chartDaily'), cats=$('chartCats');
+    if(!daily || !cats) return;
+    const m = monthISO();
+    const today = todayISO();
+    const daysInMonth = new Date(new Date().getFullYear(), new Date().getMonth()+1, 0).getDate();
+    const byDay = Array.from({length:daysInMonth}, ()=>0);
+    for(const t of state.transactions){
+      if(t.planned || t.kind!=='expense' || !t.date || t.date.slice(0,7)!==m) continue;
+      const d = Number(t.date.slice(8,10)) - 1;
+      if(d>=0 && d<daysInMonth) byDay[d] += Number(t.amount)||0;
+    }
+    const maxDay = Math.max(1, ...byDay);
+    const limit = Number(state.settings.dailyLimit)||0;
+    const todayNum = Number(today.slice(8,10));
+    // столбики по дням; дни в будущем — бледные
+    daily.innerHTML = `<div class="bars">` + byDay.map((v,i)=>{
+      const h = Math.round(v/maxDay*100);
+      const isFuture = (i+1) > todayNum;
+      const isToday = (i+1) === todayNum;
+      const overLimit = limit>0 && v>limit;
+      return `<div class="bar-wrap" title="${i+1}-е: ${money(v)}">
+        <div class="bar-slot"><i class="bar${isFuture?' future':''}${isToday?' today':''}${overLimit?' over':''}" style="height:${Math.max(v?4:0,h)}%"></i></div>
+        ${(i===0 || (i+1)%5===0) ? `<span class="bar-lbl">${i+1}</span>` : '<span class="bar-lbl"></span>'}
+      </div>`;
+    }).join('') + `</div>
+    <div class="muted small" style="margin-top:8px">Всего за месяц: <b>${money(byDay.reduce((s,v)=>s+v,0))}</b>${limit>0?` · лимит в день ${money(limit)}`:''}</div>`;
+
+    // категории: топ-5 расходов за месяц
+    const byCat = {};
+    for(const t of state.transactions){
+      if(t.planned || t.kind!=='expense' || !t.date || t.date.slice(0,7)!==m) continue;
+      const k = t.categoryId||'none';
+      byCat[k] = (byCat[k]||0) + (Number(t.amount)||0);
+    }
+    const rows = Object.entries(byCat).sort((a,b)=>b[1]-a[1]).slice(0,6);
+    const total = rows.reduce((s,r)=>s+r[1],0) || 1;
+    cats.innerHTML = rows.length ? rows.map(([id,sum])=>{
+      const pct = Math.round(sum/total*100);
+      return `<div class="cat-row"><div class="row spread"><span>${esc(id==='none'?'Без категории':catName(id))}</span>
+        <span class="muted small">${money(sum)} · ${pct}%</span></div>
+        <div class="progress"><i style="width:${pct}%"></i></div></div>`;
+    }).join('') : '<div class="empty">В этом месяце расходов ещё нет.</div>';
+    renderRentGoal();
+  }
+
+  // прогресс цели «квартплата»
+  function renderRentGoal(){
+    const box=$('rentGoal'); if(!box) return;
+    const target = Number(state.settings.rentTarget)||0;
+    const saved = Number(state.settings.rentReserve)||0;
+    if(target<=0){ box.innerHTML='<div class="empty">Задайте сумму квартплаты и сумму отложенного в Настройках.</div>'; return; }
+    const pct = Math.min(100, Math.round(saved/target*100));
+    box.innerHTML = `<div class="row spread"><b>Квартплата</b><span class="muted small">${money(saved)} / ${money(target)}</span></div>
+      <div class="progress ${pct>=100?'':'warn'}"><i style="width:${pct}%"></i></div>
+      <div class="muted small">${pct>=100 ? 'Цель собрана' : 'Осталось ' + money(Math.max(0,target-saved))}</div>`;
+  }
 
   // ---------- деньги ----------
   function fillSelects(){
@@ -885,7 +1001,7 @@
     const shifts = state.shifts.filter(s=>s.date===iso);
     const body = `
       <div class="list" style="max-height:40vh;overflow:auto;margin-top:8px">
-        ${shifts.map(s=>`<div class="item"><div><div class="title">${esc(s.start)}–${esc(s.end)}</div><div class="muted small">${esc(s.place||'смена')} · ${shiftHours(s).toFixed(1)} ч</div></div><span class="chip brand">смена</span></div>`).join('')}
+        ${shifts.map(s=>`<div class="item"><div><div class="title">${esc(s.start)}–${esc(s.end)}</div><div class="muted small">${shiftHours(s).toFixed(1)} ч</div></div><span class="chip brand">смена</span></div>`).join('')}
         ${tasks.map(t=>`<div class="item ${t.done?'done':''}"><div class="row" style="align-items:flex-start"><input type="checkbox" data-toggle-task="${t.id}" ${t.done?'checked':''} style="width:auto;margin-top:4px"><div><div class="title">${esc(t.title)}</div><div class="muted small">${t.time||'без времени'} · ${t.priority==='high'?'важная':''}</div></div></div><button class="btn danger small" data-del-task="${t.id}">×</button></div>`).join('')}
         ${(!tasks.length && !shifts.length) ? '<div class="empty">На этот день ничего не запланировано.</div>' : ''}
       </div>
@@ -916,8 +1032,8 @@
       kpi('Часов', hours.toFixed(1), 'за месяц'),
       kpi('Ожидаемый доход', money(pay), 'по ставке за час')
     ].join('');
-    $('shiftList').innerHTML = shifts.length ? `<table class="table"><thead><tr><th>Дата</th><th>Время</th><th>Место</th><th>Часы</th><th>Доход</th><th></th></tr></thead><tbody>`+
-      shifts.map(s=>`<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.start)}–${esc(s.end)}</td><td>${esc(s.place||'—')}</td><td>${shiftHours(s).toFixed(1)}</td><td>${money(shiftHours(s)*(Number(s.rate)||0))}</td><td><button class="btn danger small" data-del-shift="${s.id}" title="Удалить">×</button></td></tr>`).join('')+
+    $('shiftList').innerHTML = shifts.length ? `<table class="table"><thead><tr><th>Дата</th><th>Время</th><th>Часы</th><th>Доход</th><th></th></tr></thead><tbody>`+
+      shifts.map(s=>`<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.start)}–${esc(s.end)}</td><td>${shiftHours(s).toFixed(1)}</td><td>${money(shiftHours(s)*(Number(s.rate)||0))}</td><td><button class="btn danger small" data-del-shift="${s.id}" title="Удалить">×</button></td></tr>`).join('')+
       '</tbody></table>' : '<div class="empty">Смен за месяц нет.</div>';
   }
 
@@ -948,6 +1064,9 @@
     $('setName').value=state.settings.name||'';
     $('setDailyLimit').value=state.settings.dailyLimit||0;
     $('setSalaryDay').value=state.settings.salaryDay||26;
+    $('setRentReserve').value=state.settings.rentReserve||0;
+    $('setRentTarget').value=state.settings.rentTarget||0;
+    $('setRentDay').value=state.settings.rentDay||10;
     $('setTheme').value = readPrefs().theme || 'auto';
     $('accountList').innerHTML=state.accounts.map(a=>`
       <div class="item"><div><div class="title">${esc(a.name)}</div><div class="muted small">${a.type==='receivable'?'долг мне':a.type==='savings'?'хранение':'счёт'} · баланс ${money(accountBalance(a.id))}</div></div>
@@ -1035,8 +1154,30 @@
   $('themeToggle').addEventListener('change',e=>setTheme(e.target.value));
   $('setTheme').addEventListener('change',e=>setTheme(e.target.value));
 
+  // ---------- защита от двойного добавления ----------
+  // Блокирует повторный submit и повторный тап по кнопке, пока не истечёт окно.
+  // Возвращает true, если это ПОВТОРНОЕ нажатие и его надо игнорировать.
+  const SUBMIT_GUARD_MS = 1200;
+  const lastSubmitAt = {};
+  function isDuplicateSubmit(form, e){
+    // если форма уже в процессе обработки — это дубль
+    if(form.dataset.submitting==='1') return true;
+    const now = Date.now();
+    const prev = lastSubmitAt[form.id] || 0;
+    if(e && e.type==='submit' && now - prev < SUBMIT_GUARD_MS) return true;
+    lastSubmitAt[form.id] = now;
+    return false;
+  }
+  function lockSubmit(form){
+    form.dataset.submitting='1';
+    const btn = form.querySelector('button[type="submit"]');
+    if(btn){ btn.disabled = true; setTimeout(()=>{ btn.disabled=false; form.dataset.submitting='0'; }, SUBMIT_GUARD_MS); }
+    else setTimeout(()=>{ form.dataset.submitting='0'; }, SUBMIT_GUARD_MS);
+  }
+
   $('txForm').addEventListener('submit',e=>{
     e.preventDefault();
+    if(isDuplicateSubmit($('txForm'), e)) return;
     const kind=$('txKind').value;
     const amount=Number($('txAmount').value);
     if(!(amount>0)) return notify('Введите сумму больше нуля');
@@ -1045,30 +1186,38 @@
       accountId:$('txAccount').value, toAccountId:kind==='transfer'?$('txToAccount').value:null,
       categoryId:kind==='transfer'?null:$('txCategory').value, note:$('txNote').value.trim(), planned:$('txPlanned').checked };
     if(kind==='transfer' && t.accountId===t.toAccountId) return notify('Счета перевода должны отличаться');
+    lockSubmit($('txForm'));
     state.transactions.push(t); e.target.reset(); $('txDate').value=todayISO(); $('txPlanned').checked=false;
     clearDraft($('txForm')); commit(); notify('Операция сохранена');
   });
 
   $('taskForm').addEventListener('submit',e=>{
     e.preventDefault();
+    if(isDuplicateSubmit($('taskForm'), e)) return;
     const title=$('taskTitle').value.trim();
     if(!title) return notify('Введите название задачи');
+    lockSubmit($('taskForm'));
     state.tasks.push({ id:uid(), date:$('dayDate').value||todayISO(), title, time:$('taskTime').value, duration:Number($('taskDuration').value)||0, priority:$('taskPriority').value, done:false });
     e.target.reset(); $('taskDuration').value=30; clearDraft($('taskForm')); commit(); notify('Задача добавлена');
   });
 
   $('shiftForm').addEventListener('submit',e=>{
     e.preventDefault();
+    if(isDuplicateSubmit($('shiftForm'), e)) return;
     const rate=Number($('shiftRate').value)||0;
-    state.shifts.push({ id:uid(), date:$('shiftDate').value||todayISO(), start:$('shiftStart').value, end:$('shiftEnd').value, place:$('shiftPlace').value.trim(), rate, note:$('shiftNote').value.trim() });
-    // запоминаем ставку и место — в следующий раз подставим сами
-    if(rate>0) state.settings.lastRate = rate;
-    if($('shiftPlace').value.trim()) state.settings.lastPlace = $('shiftPlace').value.trim();
+    const start=$('shiftStart').value, end=$('shiftEnd').value;
+    // пустая смена (нулевая/без времени) не добавляется — не плодим пустые клетки в календаре
+    if(!start || !end) return notify('Укажите начало и конец смены');
+    if(!(rate>0)) return notify('Укажите ставку за час — иначе доход не посчитается');
+    if(shiftHours({start,end})<=0) return notify('Конец смены должен быть позже начала');
+    lockSubmit($('shiftForm'));
+    state.shifts.push({ id:uid(), date:$('shiftDate').value||todayISO(), start, end, place:'', rate, note:$('shiftNote').value.trim() });
+    // запоминаем ставку — в следующий раз подставим сами
+    state.settings.lastRate = rate;
     e.target.reset();
     $('shiftDate').value=todayISO();
     $('shiftStart').value='09:00'; $('shiftEnd').value='18:00';
     $('shiftRate').value = state.settings.lastRate || 0;
-    $('shiftPlace').value = state.settings.lastPlace || '';
     clearDraft($('shiftForm')); commit(); notify('Смена добавлена');
   });
 
@@ -1082,9 +1231,14 @@
 
   $('settingsForm').addEventListener('submit',e=>{
     e.preventDefault();
+    if(isDuplicateSubmit($('settingsForm'), e)) return;
+    lockSubmit($('settingsForm'));
     state.settings.name=$('setName').value.trim();
     state.settings.dailyLimit=Number($('setDailyLimit').value)||0;
     state.settings.salaryDay=Math.min(31,Math.max(1,Number($('setSalaryDay').value)||26));
+    state.settings.rentReserve=Number($('setRentReserve').value)||0;
+    state.settings.rentTarget=Number($('setRentTarget').value)||0;
+    state.settings.rentDay=Math.min(31,Math.max(1,Number($('setRentDay').value)||10));
     clearDraft($('settingsForm')); commit(); notify('Настройки сохранены');
   });
 
@@ -1208,7 +1362,7 @@
   });
 
   // не дать молча уйти со страницы с недосохранённым вводом
-  const UNSENT_FIELDS = ['txAmount','taskTitle','shiftPlace','shiftNote','txNote','shiftRate'];
+  const UNSENT_FIELDS = ['txAmount','taskTitle','shiftNote','txNote','shiftRate'];
   window.addEventListener('beforeunload', e=>{
     flushDrafts();
     const unsent = UNSENT_FIELDS.some(id=>$(id) && $(id).value && $(id).value!=='0');
@@ -1236,8 +1390,8 @@
   // имена полей для черновиков
   const NAMES = { txAmount:'amount', txDate:'date', txAccount:'account', txToAccount:'toAccount', txCategory:'category', txNote:'note', txPlanned:'planned',
     taskTitle:'title', taskTime:'time', taskDuration:'duration', taskPriority:'priority',
-    shiftDate:'date', shiftStart:'start', shiftEnd:'end', shiftPlace:'place', shiftRate:'rate', shiftNote:'note',
-    setName:'name', setDailyLimit:'dailyLimit', setSalaryDay:'salaryDay' };
+    shiftDate:'date', shiftStart:'start', shiftEnd:'end', shiftRate:'rate', shiftNote:'note',
+    setName:'name', setDailyLimit:'dailyLimit', setSalaryDay:'salaryDay', setRentReserve:'rentReserve', setRentTarget:'rentTarget', setRentDay:'rentDay' };
   Object.entries(NAMES).forEach(([id,name])=>{ const el=$(id); if(el && !el.name) el.name=name; });
   initDrafts();
   DRAFT_FORMS.forEach(id=>{ const f=$(id); if(f) restoreDraft(f); });
