@@ -98,6 +98,15 @@
   .btn.small{padding:7px 10px;font-size:13px;border-radius:10px}
   .btn:disabled{opacity:.5;cursor:not-allowed}
   input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:12px;background:var(--panel);color:var(--ink)}
+  /* iOS/Safari «приближает» страницу, если шрифт в поле меньше 16px.
+     Держим 16px и запрещаем автозум по полю — иначе форма прыгает при вводе. */
+  @media (max-width:900px){
+    input,select,textarea{font-size:16px}
+    /* даты/время в iOS имеют свой вид — не даём им раздувать строку */
+    input[type="date"],input[type="time"],input[type="month"]{min-height:42px}
+  }
+  input[type="number"]::-webkit-outer-spin-button,input[type="number"]::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+  input[type="number"]{-moz-appearance:textfield;appearance:textfield}
   input::placeholder,textarea::placeholder{color:var(--muted);opacity:.8}
   input:focus,select:focus,textarea:focus{outline:2px solid var(--focus);border-color:var(--brand)}
   label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
@@ -440,7 +449,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 0.3. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 0.4. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -959,10 +968,14 @@
   // ---------- черновики форм (не терять начатый ввод) ----------
   const DRAFT_KEY = 'my-order-drafts';
   const DRAFT_FORMS = ['txForm','taskForm','shiftForm','settingsForm'];
+  // поля, которые заполняются автоматически (запомненные значения), в черновик не пишем
+  const DRAFT_SKIP = { shiftForm:['rate','place'] };
   function readDrafts(){ try{ return JSON.parse(localStorage.getItem(DRAFT_KEY)||'{}')||{}; }catch(e){ return {}; } }
   function saveDraft(form){
+    const skip = DRAFT_SKIP[form.id] || [];
     const d={}; [...form.elements].forEach(el=>{
       if(!el.name || el.type==='file' || el.type==='submit') return;
+      if(skip.includes(el.name)) return;
       d[el.name] = el.type==='checkbox' ? (el.checked?'1':'0') : el.value;
     });
     const all=readDrafts(); all[form.id]=d;
@@ -1046,9 +1059,26 @@
 
   $('shiftForm').addEventListener('submit',e=>{
     e.preventDefault();
-    state.shifts.push({ id:uid(), date:$('shiftDate').value||todayISO(), start:$('shiftStart').value, end:$('shiftEnd').value, place:$('shiftPlace').value.trim(), rate:Number($('shiftRate').value)||0, note:$('shiftNote').value.trim() });
-    e.target.reset(); $('shiftStart').value='09:00'; $('shiftEnd').value='18:00'; clearDraft($('shiftForm')); commit(); notify('Смена добавлена');
+    const rate=Number($('shiftRate').value)||0;
+    state.shifts.push({ id:uid(), date:$('shiftDate').value||todayISO(), start:$('shiftStart').value, end:$('shiftEnd').value, place:$('shiftPlace').value.trim(), rate, note:$('shiftNote').value.trim() });
+    // запоминаем ставку и место — в следующий раз подставим сами
+    if(rate>0) state.settings.lastRate = rate;
+    if($('shiftPlace').value.trim()) state.settings.lastPlace = $('shiftPlace').value.trim();
+    e.target.reset();
+    $('shiftDate').value=todayISO();
+    $('shiftStart').value='09:00'; $('shiftEnd').value='18:00';
+    $('shiftRate').value = state.settings.lastRate || 0;
+    $('shiftPlace').value = state.settings.lastPlace || '';
+    clearDraft($('shiftForm')); commit(); notify('Смена добавлена');
   });
+
+  // подставить запомненную ставку, если поле пустое или 0
+  function prefillShiftDefaults(){
+    const rate=$('shiftRate');
+    if(rate && (!rate.value || Number(rate.value)===0) && state.settings.lastRate){
+      rate.value = state.settings.lastRate;
+    }
+  }
 
   $('settingsForm').addEventListener('submit',e=>{
     e.preventDefault();
@@ -1211,6 +1241,7 @@
   Object.entries(NAMES).forEach(([id,name])=>{ const el=$(id); if(el && !el.name) el.name=name; });
   initDrafts();
   DRAFT_FORMS.forEach(id=>{ const f=$(id); if(f) restoreDraft(f); });
+  prefillShiftDefaults();
   syncThemeUI();
   renderAll();
   handleLaunchAction();
