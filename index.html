@@ -151,6 +151,11 @@
   .bar.today{background:var(--brand);box-shadow:0 0 0 1px var(--ink) inset}
   .bar.over{background:var(--bad)}
   .bar-lbl{font-size:9px;color:var(--muted);height:12px;line-height:12px}
+  .chart-legend{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px;font-size:11px;color:var(--muted)}
+  .chart-legend .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .chart-legend .sw.brand{background:var(--brand)}
+  .chart-legend .sw.bad{background:var(--bad)}
+  .chart-legend .sw.future{background:var(--track)}
   .cat-row{margin-top:10px}
 
   /* ---------- крупный прогресс цели ---------- */
@@ -161,6 +166,25 @@
   .progress.goal-bar.ok > i{background:var(--ok)}
   .money-pos{color:var(--ok)}
   .income-tag{color:var(--ok);font-weight:700}
+
+  /* ---------- быстрый ввод ---------- */
+  .qi-modal{max-width:420px}
+  .qi-amount{font-size:40px;font-weight:800;text-align:center;padding:10px 0 12px;font-variant-numeric:tabular-nums;color:var(--ink)}
+  .qi-cats{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-bottom:12px}
+  .qi-cat{border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:999px;padding:9px 14px;font-size:14px;font-weight:650;cursor:pointer}
+  .qi-cat.on{background:var(--brand);border-color:var(--brand);color:#fff}
+  .qi-pad{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+  .qi-key{height:56px;border-radius:14px;border:1px solid var(--line);background:var(--panel);color:var(--ink);font-size:22px;font-weight:700;cursor:pointer}
+  .qi-key:active{background:var(--brand-soft)}
+
+  /* ---------- подушка ---------- */
+  .fund-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+
+  /* плавающая кнопка быстрого ввода */
+  .fab{position:fixed;right:18px;bottom:96px;width:60px;height:60px;border-radius:50%;border:0;background:var(--brand);color:#fff;
+    font-size:32px;font-weight:700;line-height:1;cursor:pointer;z-index:150;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center}
+  .fab:active{transform:scale(.96)}
+  @media(min-width:901px){ .fab{bottom:24px;right:24px} }
 
   /* ---------- календарь месяца ---------- */
   .cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -260,6 +284,8 @@
       <div class="card" style="margin-top:14px" id="todayProgress"></div>
 
       <div class="card" style="margin-top:14px" id="rentGoal"></div>
+
+      <div class="card" style="margin-top:14px" id="fundGoal"></div>
 
       <div class="card" style="margin-top:14px">
         <div class="row spread"><h3>Обязательные платежи</h3><button class="btn ghost small" data-goto="settings">Настроить</button></div>
@@ -446,6 +472,8 @@
           <label>Отложено на квартиру, ₽<input id="setRentReserve" type="number" min="0" step="100"></label>
           <label>Сумма квартплаты, ₽<input id="setRentTarget" type="number" min="0" step="100"></label>
           <label>Срок квартиры (день месяца)<input id="setRentDay" type="number" min="1" max="31"></label>
+          <label>Подушка: собрано, ₽<input id="setFundSaved" type="number" min="0" step="100"></label>
+          <label>Подушка: цель, ₽<input id="setFundTarget" type="number" min="0" step="100"></label>
           <label>Тема
             <select id="setTheme">
               <option value="auto">как в системе</option>
@@ -508,11 +536,12 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 0.6. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 0.7. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
 <div id="modalRoot"></div>
+<button class="fab" id="quickFab" type="button" aria-label="Быстрый ввод расхода">+</button>
 <div id="toast" class="toast"></div>
 
 <script>
@@ -566,6 +595,87 @@
   if(themeQuery){
     const onScheme = () => { if((readPrefs().theme||'auto')==='auto'){ document.documentElement.dataset.theme = themeQuery.matches ? 'dark' : 'light'; syncThemeUI(); } };
     if(themeQuery.addEventListener) themeQuery.addEventListener('change', onScheme); else if(themeQuery.addListener) themeQuery.addListener(onScheme);
+  }
+
+  // ---------- быстрый ввод расхода ----------
+  // Сценарий: тап «+» → сумма → категория → сохранилось. Всё на одном экране.
+  let qiSum = '';
+  let qiCat = '';
+  let qiDate = '';
+  let qiAccount = '';
+  function openQuickInput(opts){
+    opts = opts || {};
+    qiSum = '';
+    qiDate = opts.date || todayISO();
+    qiAccount = opts.accountId || (state.accounts[0] ? state.accounts[0].id : '');
+    const cats = state.categories.filter(c=>c.kind==='expense');
+    qiCat = opts.categoryId || (cats[0] ? cats[0].id : '');
+    $('modalRoot').innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal qi-modal" role="dialog" aria-modal="true">
+      <div class="row spread"><h3 style="margin:0">Новый расход</h3><button class="btn ghost small" id="qiClose" type="button">Закрыть</button></div>
+      <div class="qi-amount" id="qiAmount">0</div>
+      <div class="qi-cats" id="qiCats"></div>
+      <div class="qi-pad" id="qiPad"></div>
+      <div class="row spread" style="margin-top:10px">
+        <button class="btn ghost small" id="qiMore" type="button">Подробнее</button>
+        <button class="btn primary" id="qiSave" type="button" style="min-width:160px">Сохранить</button>
+      </div>
+    </div></div>`;
+    renderQuickCats(); renderQuickPad(); renderQuickAmount();
+    $('qiCats').addEventListener('click', e=>{
+      const b=e.target.closest('[data-qi-cat]'); if(!b) return;
+      qiCat=b.dataset.qiCat; renderQuickCats();
+    });
+    $('qiPad').addEventListener('click', e=>{
+      const b=e.target.closest('[data-qi-key]'); if(!b) return;
+      const k=b.dataset.qiKey;
+      if(k==='del') qiSum=qiSum.slice(0,-1);
+      else if(k==='000') qiSum=(qiSum||'0')+'000';
+      else if(k==='.'){ if(!qiSum.includes('.')) qiSum=(qiSum||'0')+'.'; }
+      else {
+        if(qiSum.replace('.','').replace(/^0+/,'').length >= 9) return;
+        qiSum = (qiSum==='0' ? '' : qiSum) + k;
+      }
+      renderQuickAmount();
+    });
+    $('qiSave').addEventListener('click', quickSave);
+    $('qiMore').addEventListener('click', ()=>{
+      $('modalRoot').innerHTML='';
+      $('txDate').value=qiDate; $('txKind').value='expense';
+      showPage('money'); fillSelects(); $('txAmount').value=qiSum||''; $('txAmount').focus();
+    });
+    $('qiClose').addEventListener('click', ()=>{ $('modalRoot').innerHTML=''; });
+    $('modalBackdrop').addEventListener('click', e=>{ if(e.target.id==='modalBackdrop') $('modalRoot').innerHTML=''; });
+  }
+  function renderQuickAmount(){
+    const el=$('qiAmount'); if(!el) return;
+    const v = qiSum==='' ? '0' : qiSum;
+    el.textContent = new Intl.NumberFormat('ru-RU',{maximumFractionDigits:2}).format(Number(v)||0) + ' ₽';
+    const save=$('qiSave');
+    if(save) save.disabled = !(Number(qiSum)>0);
+  }
+  function renderQuickCats(){
+    const box=$('qiCats'); if(!box) return;
+    // 8 самых нужных категорий — крупными кнопками
+    const cats = state.categories.filter(c=>c.kind==='expense').slice(0,10);
+    if(!cats.length){ box.innerHTML='<div class="muted small">Нет категорий — добавьте в Настройках.</div>'; return; }
+    box.innerHTML = cats.map(c=>`<button class="qi-cat${qiCat===c.id?' on':''}" data-qi-cat="${c.id}" type="button">${esc(c.name)}</button>`).join('');
+  }
+  function renderQuickPad(){
+    const keys=['1','2','3','4','5','6','7','8','9','000','0','del'];
+    $('qiPad').innerHTML = keys.map(k=>`<button class="qi-key" data-qi-key="${k}" type="button">${k==='del'?'⌫':k}</button>`).join('');
+  }
+  function quickSave(){
+    if(document.getElementById('qiSave')?.disabled) return;
+    const amount = Number(qiSum)||0;
+    if(!(amount>0)) return notify('Введите сумму');
+    const acc = state.accounts.find(a=>a.id===qiAccount) || state.accounts.find(a=>a.type!=='receivable');
+    if(!acc) return notify('Добавьте счёт в Настройках');
+    const t = { id:uid(), date:qiDate || todayISO(), kind:'expense', amount,
+      accountId:acc.id, toAccountId:null, categoryId:qiCat||null, note:'', planned:false };
+    state.transactions.push(t);
+    commit();
+    $('modalRoot').innerHTML = '';
+    notify('Расход ' + money(amount) + ' сохранён');
   }
 
   // ---------- модальные окна (одно окно за раз) ----------
@@ -918,7 +1028,15 @@
         ${(i===0 || (i+1)%5===0) ? `<span class="bar-lbl">${i+1}</span>` : '<span class="bar-lbl"></span>'}
       </div>`;
     }).join('') + `</div>
-    <div class="muted small" style="margin-top:8px">Всего за месяц: <b>${money(byDay.reduce((s,v)=>s+v,0))}</b>${limit>0?` · лимит в день ${money(limit)}`:''}</div>`;
+    <div class="row spread" style="margin-top:8px">
+      <span class="muted small">Всего: <b style="color:var(--ink)">${money(byDay.reduce((s,v)=>s+v,0))}</b></span>
+      <span class="muted small">${limit>0 ? 'лимит '+money(limit)+'/день' : ''}</span>
+    </div>
+    <div class="chart-legend">
+      <span><i class="sw brand"></i>траты в пределах лимита</span>
+      <span><i class="sw bad"></i>выше лимита</span>
+      <span><i class="sw future"></i>ещё не наступило</span>
+    </div>`;
 
     // категории: топ-5 расходов за месяц
     const byCat = {};
@@ -936,6 +1054,7 @@
         <div class="progress"><i style="width:${pct}%"></i></div></div>`;
     }).join('') : '<div class="empty">В этом месяце расходов ещё нет.</div>';
     renderRentGoal();
+    renderFundGoal();
     renderBills();
   }
 
@@ -961,6 +1080,29 @@
         </div>
       </div>`;
     }).join('');
+  }
+
+  // ---------- подушка (резерв на неожиданное) ----------
+  function renderFundGoal(){
+    const box=$('fundGoal'); if(!box) return;
+    const saved = Number(state.settings.fundSaved)||0;
+    const target = Number(state.settings.fundTarget)||5000;
+    const pct = target>0 ? Math.min(100, Math.round(saved/target*100)) : 0;
+    const full = saved >= target;
+    box.innerHTML = `
+      <div class="row spread" style="align-items:baseline">
+        <h3 style="margin:0">Подушка безопасности</h3>
+        <span class="goal-big ${full?'ok':''}">${money(saved)} <span class="muted">из ${money(target)}</span></span>
+      </div>
+      <div class="progress goal-bar ${full?'ok':''}" style="height:14px;margin-top:10px"><i style="width:${pct}%"></i></div>
+      <div class="muted small" style="margin-top:8px">${full
+        ? 'Набрано — теперь любая неожиданность не выбивает из бюджета'
+        : `Осталось собрать ${money(Math.max(0,target-saved))} · не для трат, для спокойствия`}</div>
+      <div class="fund-row">
+        <button class="btn primary small" data-fund-add="500" type="button">+500 ₽</button>
+        <button class="btn primary small" data-fund-add="1000" type="button">+1000 ₽</button>
+        <button class="btn ghost small" data-fund-add="custom" type="button">Другая сумма</button>
+      </div>`;
   }
 
   // прогресс цели «квартплата» — крупно, чтобы было видно с телефона
@@ -1252,6 +1394,8 @@
     $('setRentReserve').value=state.settings.rentReserve||0;
     $('setRentTarget').value=state.settings.rentTarget||0;
     $('setRentDay').value=state.settings.rentDay||10;
+    $('setFundSaved').value=state.settings.fundSaved||0;
+    $('setFundTarget').value=state.settings.fundTarget||5000;
     $('setTheme').value = readPrefs().theme || 'auto';
     $('accountList').innerHTML=state.accounts.map(a=>`
       <div class="item"><div><div class="title">${esc(a.name)}</div><div class="muted small">${a.type==='receivable'?'долг мне':a.type==='savings'?'хранение':'счёт'} · баланс ${money(accountBalance(a.id))}</div></div>
@@ -1349,6 +1493,9 @@
   $('themeToggle').addEventListener('change',e=>setTheme(e.target.value));
   $('setTheme').addEventListener('change',e=>setTheme(e.target.value));
 
+  // быстрый ввод расхода
+  $('quickFab').addEventListener('click', ()=>openQuickInput());
+
   // ---------- защита от двойного добавления ----------
   // Блокирует повторный submit и повторный тап по кнопке, пока не истечёт окно.
   // Возвращает true, если это ПОВТОРНОЕ нажатие и его надо игнорировать.
@@ -1440,6 +1587,8 @@
     state.settings.rentReserve=Number($('setRentReserve').value)||0;
     state.settings.rentTarget=Number($('setRentTarget').value)||0;
     state.settings.rentDay=Math.min(31,Math.max(1,Number($('setRentDay').value)||10));
+    state.settings.fundSaved=Number($('setFundSaved').value)||0;
+    state.settings.fundTarget=Number($('setFundTarget').value)||5000;
     clearDraft($('settingsForm')); commit(); notify('Настройки сохранены');
   });
 
@@ -1491,6 +1640,17 @@
     if(delAcc){ if(await askConfirm('Удалить счёт? Операции с ним останутся, но будут без счёта.')){ state.accounts=state.accounts.filter(a=>a.id!==delAcc); commit(); notify('Счёт удалён'); } }
     if(delCat){ if(await askConfirm('Удалить категорию?')){ state.categories=state.categories.filter(c=>c.id!==delCat); commit(); notify('Категория удалена'); } }
     if(delBill){ if(await askConfirm('Удалить этот обязательный платёж?')){ state.bills=state.bills.filter(b=>b.id!==delBill); commit(); notify('Платёж удалён'); } }
+    const fundAdd=e.target.closest('[data-fund-add]')?.dataset.fundAdd;
+    if(fundAdd){
+      let delta=0;
+      if(fundAdd==='custom'){
+        const raw=await askPrompt('Сколько положить в подушку, ₽','500','Пополнить подушку');
+        if(raw===null) return; delta=Number(raw)||0;
+      } else delta=Number(fundAdd)||0;
+      if(!(delta>0)) return notify('Сумма должна быть больше нуля');
+      state.settings.fundSaved = (Number(state.settings.fundSaved)||0) + delta;
+      commit(); notify('В подушке ' + money(state.settings.fundSaved));
+    }
     if(payBill){
       const bill=state.bills.find(b=>b.id===payBill);
       if(bill && await askConfirm(`Отметить оплаченным «${bill.name}» на ${money(bill.amount)}? Создастся расход.`,'Оплата')){
@@ -1616,7 +1776,8 @@
     shiftDate:'date', shiftStart:'start', shiftEnd:'end', shiftRate:'rate', shiftNote:'note',
     setName:'name', setDailyLimit:'dailyLimit', setAdvanceFrom:'advanceFrom', setAdvanceTo:'advanceTo',
     setSalaryFrom:'salaryFrom', setSalaryTo:'salaryTo', setNormHours:'normHours', setBonus:'bonus',
-    setRentReserve:'rentReserve', setRentTarget:'rentTarget', setRentDay:'rentDay' };
+    setRentReserve:'rentReserve', setRentTarget:'rentTarget', setRentDay:'rentDay',
+    setFundSaved:'fundSaved', setFundTarget:'fundTarget' };
   Object.entries(NAMES).forEach(([id,name])=>{ const el=$(id); if(el && !el.name) el.name=name; });
   initDrafts();
   DRAFT_FORMS.forEach(id=>{ const f=$(id); if(f) restoreDraft(f); });
