@@ -180,6 +180,16 @@
   /* ---------- подушка ---------- */
   .fund-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 
+  /* ---------- деньги по счетам ---------- */
+  .acc-main{padding:6px 0 12px;border-bottom:1px solid var(--line)}
+  .acc-lbl{color:var(--muted);font-size:13px;font-weight:650}
+  .acc-val{font-size:32px;font-weight:800;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+  .acc-others{display:grid;gap:8px;margin-top:12px}
+  .acc-item{display:flex;justify-content:space-between;align-items:center;gap:12px;border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+  .acc-item.idle{opacity:.62}
+  .item.idle{opacity:.62}
+  .acc-total{margin-top:12px;text-align:right}
+
   /* плавающая кнопка быстрого ввода */
   .fab{position:fixed;right:18px;bottom:96px;width:60px;height:60px;border-radius:50%;border:0;background:var(--brand);color:#fff;
     font-size:32px;font-weight:700;line-height:1;cursor:pointer;z-index:150;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center}
@@ -280,6 +290,8 @@
       </div>
 
       <div class="grid cards" id="kpis"></div>
+
+      <div class="card acc-breakdown" style="margin-top:14px" id="accountsBreakdown"></div>
 
       <div class="card" style="margin-top:14px" id="todayProgress"></div>
 
@@ -536,7 +548,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 0.7. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 0.8. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -607,7 +619,7 @@
     opts = opts || {};
     qiSum = '';
     qiDate = opts.date || todayISO();
-    qiAccount = opts.accountId || (state.accounts[0] ? state.accounts[0].id : '');
+    qiAccount = opts.accountId || (primaryAccount() ? primaryAccount().id : '');
     const cats = state.categories.filter(c=>c.kind==='expense');
     qiCat = opts.categoryId || (cats[0] ? cats[0].id : '');
     $('modalRoot').innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal qi-modal" role="dialog" aria-modal="true">
@@ -668,7 +680,7 @@
     if(document.getElementById('qiSave')?.disabled) return;
     const amount = Number(qiSum)||0;
     if(!(amount>0)) return notify('Введите сумму');
-    const acc = state.accounts.find(a=>a.id===qiAccount) || state.accounts.find(a=>a.type!=='receivable');
+    const acc = state.accounts.find(a=>a.id===qiAccount) || primaryAccount();
     if(!acc) return notify('Добавьте счёт в Настройках');
     const t = { id:uid(), date:qiDate || todayISO(), kind:'expense', amount,
       accountId:acc.id, toAccountId:null, categoryId:qiCat||null, note:'', planned:false };
@@ -754,8 +766,8 @@
     return {
       settings:{ name:'', dailyLimit:500, salaryDay:26 },
       accounts:[
-        {id:'acc_main', name:'Основная карта', type:'card', opening:27000},
-        {id:'acc_save', name:'В хранении', type:'savings', opening:17000},
+        {id:'acc_main', name:'Карта', type:'card', opening:27000, primary:true},
+        {id:'acc_save', name:'Запас', type:'savings', opening:17000},
         {id:'acc_debt', name:'Долг мне', type:'receivable', opening:15000}
       ],
       categories:[
@@ -824,7 +836,7 @@
   // отметить платёж оплаченным: создаём реальный расход и запись об оплате
   function markBillPaid(bill, m){
     if(isBillPaid(bill, m)) return;
-    const acc = state.accounts.find(a=>a.type!=='receivable') || state.accounts[0];
+    const acc = primaryAccount() || state.accounts[0];
     if(!acc) return notify('Сначала добавьте счёт');
     const lastDay = new Date(Number(m.slice(0,4)), Number(m.slice(5,7)), 0).getDate();
     const date = m+'-'+String(Math.min(Number(bill.dueDay)||1, lastDay)).padStart(2,'0');
@@ -912,6 +924,13 @@
   }
   function spendableBalance(){ return state.accounts.filter(a=>a.type!=='receivable').reduce((s,a)=>s+accountBalance(a.id),0); }
   function netWorth(){ return state.accounts.reduce((s,a)=>s+accountBalance(a.id),0); }
+  // основной счёт: тот, что помечен primary, иначе первый денежный
+  function primaryAccount(){
+    const money = state.accounts.filter(a=>a.type!=='receivable');
+    return money.find(a=>a.primary) || money[0] || null;
+  }
+  // «не используется» — счета типа savings/other, с которых не тратим в быту
+  function isIdleAccount(a){ return a.type==='savings' || a.type==='other'; }
   function catName(id){ return state.categories.find(c=>c.id===id)?.name || 'Без категории'; }
   function accName(id){ return state.accounts.find(a=>a.id===id)?.name || '—'; }
   function monthTx(m){ return state.transactions.filter(t=>t.date && t.date.slice(0,7)===m); }
@@ -970,6 +989,28 @@
       kpi('Задачи сегодня', `${doneToday}/${tasksToday.length}`, 'выполнено / всего'),
       kpi('Ближайшая смена', nextShift ? fmtDate(nextShift.date) : '—', nextShift ? `${nextShift.start}–${nextShift.end}` : 'нет запланированных смен')
     ].join('');
+
+    // ---- деньги по счетам: главное — основная карта, остальное отдельно ----
+    const accBox = $('accountsBreakdown');
+    if(accBox){
+      const main = primaryAccount();
+      const moneyAccs = state.accounts.filter(a=>a.type!=='receivable');
+      const mainBal = main ? accountBalance(main.id) : 0;
+      const others = moneyAccs.filter(a=>!main || a.id!==main.id);
+      accBox.innerHTML = `
+        <div class="acc-main">
+          <div class="acc-lbl">${esc(main ? main.name : 'Основная карта')} <span class="chip brand">основной</span></div>
+          <div class="acc-val">${money(mainBal)}</div>
+          <div class="muted small">с этого счёта все траты по умолчанию</div>
+        </div>
+        ${others.length ? `<div class="acc-others">${others.map(a=>`
+          <div class="acc-item ${isIdleAccount(a)?'idle':''}">
+            <div><div class="acc-lbl">${esc(a.name)}${isIdleAccount(a)?' <span class="chip">не используется</span>':''}</div>
+            <div class="muted small">${a.type==='savings'?'накопления':'счёт'}</div></div>
+            <b>${money(accountBalance(a.id))}</b>
+          </div>`).join('')}</div>` : ''}
+        <div class="acc-total muted small">Всего на счетах: <b>${money(spend)}</b></div>`;
+    }
 
     // строка прогресса: сколько потрачено сегодня от лимита
     const pctToday = state.settings.dailyLimit>0 ? Math.min(100, Math.round(todaySpent/state.settings.dailyLimit*100)) : 0;
@@ -1398,8 +1439,14 @@
     $('setFundTarget').value=state.settings.fundTarget||5000;
     $('setTheme').value = readPrefs().theme || 'auto';
     $('accountList').innerHTML=state.accounts.map(a=>`
-      <div class="item"><div><div class="title">${esc(a.name)}</div><div class="muted small">${a.type==='receivable'?'долг мне':a.type==='savings'?'хранение':'счёт'} · баланс ${money(accountBalance(a.id))}</div></div>
-      <button class="btn danger small" data-del-account="${a.id}" title="Удалить">×</button></div>`).join('') || '<div class="empty">Счетов нет.</div>';
+      <div class="item ${isIdleAccount(a)&&!a.primary?'idle':''}">
+        <div><div class="title">${esc(a.name)}${a.primary?' <span class="chip brand">основной</span>':''}${isIdleAccount(a)?' <span class="chip">не используется</span>':''}</div>
+          <div class="muted small">${a.type==='receivable'?'долг мне':a.type==='savings'?'накопления':'счёт'} · ${money(accountBalance(a.id))}</div></div>
+        <div class="row">
+          ${(!a.primary && a.type!=='receivable') ? `<button class="btn ghost small" data-make-primary="${a.id}" title="Сделать основным">Основной</button>` : ''}
+          <button class="btn danger small" data-del-account="${a.id}" title="Удалить">×</button>
+        </div>
+      </div>`).join('') || '<div class="empty">Счетов нет.</div>';
     $('categoryList').innerHTML=state.categories.map(c=>`
       <div class="item"><div><div class="title">${esc(c.name)}</div><div class="muted small">${c.kind==='expense'?'расход':'доход'}${c.kind==='expense'?' · лимит '+money(c.budget):''}</div></div>
       <button class="btn danger small" data-del-category="${c.id}" title="Удалить">×</button></div>`).join('') || '<div class="empty">Категорий нет.</div>';
@@ -1630,6 +1677,7 @@
     const delCat=e.target.closest('[data-del-category]')?.dataset.delCategory;
     const delBill=e.target.closest('[data-del-bill]')?.dataset.delBill;
     const payBill=e.target.closest('[data-pay-bill]')?.dataset.payBill;
+    const makePrimary=e.target.closest('[data-make-primary]')?.dataset.makePrimary;
     const restIdx=e.target.closest('[data-restore-backup]')?.dataset.restoreBackup;
     const viewIdx=e.target.closest('[data-view-backup]')?.dataset.viewBackup;
 
@@ -1638,6 +1686,7 @@
     if(toggleTask){ const t=state.tasks.find(x=>x.id===toggleTask); if(t){ t.done=!t.done; doSave(); renderAll(); } }
     if(delShift){ if(await askConfirm('Удалить смену?')){ state.shifts=state.shifts.filter(s=>s.id!==delShift); commit(); notify('Смена удалена'); } }
     if(delAcc){ if(await askConfirm('Удалить счёт? Операции с ним останутся, но будут без счёта.')){ state.accounts=state.accounts.filter(a=>a.id!==delAcc); commit(); notify('Счёт удалён'); } }
+    if(makePrimary){ state.accounts.forEach(a=>{ a.primary = (a.id===makePrimary); }); commit(); notify('Основной счёт изменён'); }
     if(delCat){ if(await askConfirm('Удалить категорию?')){ state.categories=state.categories.filter(c=>c.id!==delCat); commit(); notify('Категория удалена'); } }
     if(delBill){ if(await askConfirm('Удалить этот обязательный платёж?')){ state.bills=state.bills.filter(b=>b.id!==delBill); commit(); notify('Платёж удалён'); } }
     const fundAdd=e.target.closest('[data-fund-add]')?.dataset.fundAdd;
