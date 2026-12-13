@@ -199,6 +199,39 @@
   .fab:active{transform:scale(.96)}
   @media(min-width:901px){ .fab{bottom:24px;right:24px} }
 
+  /* ---------- визуальные улучшения ---------- */
+  /* 1. Плавные переходы цветов темы */
+  body,.card,.item,.modal,.side,.cal-day,input,select,textarea{transition:background-color .18s ease, color .18s ease, border-color .18s ease}
+  /* 2. Кнопки: ощущение нажатия */
+  .btn{transition:transform .08s ease, background-color .15s ease, box-shadow .15s ease}
+  .btn:active:not(:disabled){transform:scale(.97)}
+  .btn.primary{box-shadow:0 2px 8px rgba(37,99,235,.22)}
+  .btn.primary:active:not(:disabled){box-shadow:0 1px 3px rgba(37,99,235,.22)}
+  /* 3. Карточки: чуть живые при нажатии/наведении на десктопе */
+  @media(hover:hover){ .card{transition:box-shadow .18s ease, transform .18s ease} }
+  .item{transition:border-color .15s ease, background-color .15s ease}
+  /* 4. Прогресс-бары: плавное заполнение */
+  .progress > i{transition:width .45s cubic-bezier(.4,0,.2,1)}
+  /* 5. Навигация: активная вкладка заметнее + иконки-точки */
+  .nav button{position:relative;transition:background-color .15s ease,color .15s ease}
+  .nav button.active::before{content:'';position:absolute;left:0;top:50%;transform:translateY(-50%);width:3px;height:18px;border-radius:0 3px 3px 0;background:var(--brand)}
+  .nav-ic{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:7px;background:var(--chip-bg);font-size:12px;font-weight:700;flex:0 0 auto}
+  .nav button.active .nav-ic{background:var(--brand);color:#fff}
+  @media(max-width:900px){ .nav button.active::before{display:none} }
+  /* 6. Заголовки страниц — тонкая деталь */
+  h1{letter-spacing:-.02em}
+  .kpi .value{letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  /* 7. Плавный тост */
+  .toast{animation:toastIn .18s ease}
+  @keyframes toastIn{from{opacity:0;transform:translate(-50%,8px)}to{opacity:1;transform:translate(-50%,0)}}
+  /* 8. Модалки: лёгкое появление */
+  .modal{animation:modalIn .16s ease}
+  @keyframes modalIn{from{opacity:0;transform:scale(.97) translateY(6px)}to{opacity:1;transform:none}}
+  /* 9. Уважение к настройке «уменьшить движение» */
+  @media(prefers-reduced-motion:reduce){
+    *{animation:none !important;transition:none !important}
+  }
+
   /* ---------- календарь месяца ---------- */
   .cal-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px}
   .cal-title{font-size:22px;font-weight:800;text-transform:capitalize;line-height:1.2}
@@ -258,7 +291,8 @@
     .side{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;border-right:0;border-top:1px solid var(--line);z-index:20;padding:8px}
     .logo,.tag{display:none}
     .nav{grid-template-columns:repeat(5,1fr)}
-    .nav button{justify-content:center;padding:10px 6px;font-size:12px}
+    .nav button{justify-content:center;padding:10px 6px;font-size:12px;gap:4px;flex-direction:column}
+    .nav-ic{width:26px;height:26px;font-size:13px}
     .main{padding:16px 14px 90px}
     .two{grid-template-columns:1fr}
   }
@@ -270,11 +304,11 @@
     <div class="logo">Мой порядок</div>
     <div class="tag">деньги · день · работа</div>
     <nav class="nav">
-      <button data-page="dashboard" class="active">Главная</button>
-      <button data-page="money">Деньги</button>
-      <button data-page="calendar">Календарь</button>
-      <button data-page="work">Работа</button>
-      <button data-page="settings">Настройки</button>
+      <button data-page="dashboard" class="active"><span class="nav-ic" aria-hidden="true">◉</span>Главная</button>
+      <button data-page="money"><span class="nav-ic" aria-hidden="true">₽</span>Деньги</button>
+      <button data-page="calendar"><span class="nav-ic" aria-hidden="true">▦</span>Календарь</button>
+      <button data-page="work"><span class="nav-ic" aria-hidden="true">⏱</span>Работа</button>
+      <button data-page="settings"><span class="nav-ic" aria-hidden="true">⚙</span>Настройки</button>
     </nav>
   </aside>
 
@@ -577,7 +611,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 1.0. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 1.1. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -1247,8 +1281,12 @@
         const sign=t.kind==='expense'?'−':t.kind==='income'?'+':'⇄';
         const cls=t.kind==='expense'?'money-neg':t.kind==='income'?'money-pos':'';
         const desc=t.kind==='transfer' ? `${accName(t.accountId)} → ${accName(t.toAccountId)}` : (t.note||catName(t.categoryId));
+        // подпись под описанием: не дублируем категорию, если она уже в описании
+        const sub = t.kind==='transfer'
+          ? 'перевод'
+          : (t.note && catName(t.categoryId) ? catName(t.categoryId) : (t.note ? '' : (t.planned ? 'плановая' : '')));
         return `<tr><td>${esc(fmtDate(t.date))}${t.planned?' <span class="chip warn">план</span>':''}</td>
-          <td>${esc(desc)}<div class="muted small">${t.kind==='transfer'?'перевод':esc(catName(t.categoryId))}</div></td>
+          <td>${esc(desc)}${sub?`<div class="muted small">${esc(sub)}</div>`:''}</td>
           <td>${esc(accName(t.accountId))}</td><td class="${cls}">${sign}${money(t.amount)}</td>
           <td><button class="btn danger small" data-del-tx="${t.id}" title="Удалить">×</button></td></tr>`;
       }).join('')+'</tbody></table>' : '<div class="empty">Операций за месяц нет.</div>';
