@@ -204,31 +204,51 @@
   .cal-nav button:active{background:var(--brand-soft)}
   .cal-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;background:var(--line);border:1px solid var(--line);border-radius:14px;overflow:hidden}
   .cal-dow{background:var(--panel);color:var(--muted);font-size:11px;font-weight:700;text-align:center;padding:8px 2px;text-transform:lowercase}
-  .cal-day{background:var(--panel);min-height:86px;padding:4px 3px;position:relative;cursor:pointer;display:flex;flex-direction:column;gap:3px;overflow:hidden;border:0;font:inherit;color:inherit;text-align:left}
+  .cal-day{background:var(--panel);min-height:104px;padding:5px 4px;position:relative;cursor:pointer;display:flex;flex-direction:column;gap:3px;overflow:hidden;border:0;font:inherit;color:inherit;text-align:left;transition:background .12s}
   .cal-day:hover{background:var(--brand-soft)}
+  .cal-day:active{background:var(--brand-soft)}
   .cal-day.other{opacity:.45}
   .cal-day.past .cal-num{color:var(--muted)}
   .cal-day.today{background:var(--brand-soft);box-shadow:inset 0 0 0 2px var(--brand);border-radius:8px}
-  .cal-num{font-size:13px;font-weight:700;padding:2px 4px}
-  .cal-day.today .cal-num{font-size:15px;color:var(--brand)}
-  .cal-ev{font-size:10px;line-height:1.25;padding:2px 4px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
+  /* цветные метки по типам событий — вместо красной точки */
+  .cal-day.has-shift{background:linear-gradient(180deg, rgba(37,99,235,.10), transparent 55%)}
+  .cal-day.has-task{background:linear-gradient(0deg, rgba(107,114,128,.12), transparent 45%)}
+  .cal-day.has-bill{background:linear-gradient(90deg, rgba(217,119,6,.16), transparent 60%)}
+  .cal-day.has-income{background:linear-gradient(270deg, rgba(22,163,74,.14), transparent 60%)}
+  .cal-day.today.has-shift,.cal-day.today.has-task,.cal-day.today.has-bill,.cal-day.today.has-income{background:var(--brand-soft)}
+  .cal-stripes{display:flex;gap:3px;margin:1px 0 0 3px}
+  .cal-stripe{width:16px;height:3px;border-radius:2px;display:block}
+  .cal-stripe.shift{background:var(--brand)}
+  .cal-stripe.income{background:var(--ok)}
+  .cal-stripe.bill{background:var(--warn)}
+  .cal-stripe.task{background:var(--muted)}
+  .cal-num{font-size:15px;font-weight:700;padding:2px 4px}
+  .cal-day.today .cal-num{font-size:17px;color:var(--brand)}
+  .cal-ev{font-size:11px;line-height:1.25;padding:2px 4px;border-radius:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600}
   .cal-ev.shift{background:rgba(37,99,235,.18);color:var(--brand)}
   .cal-ev.shift .t{display:block;font-variant-numeric:tabular-nums}
   .cal-ev.shift .p{display:block;font-weight:500;opacity:.85}
+  .cal-ev.task{background:var(--chip-bg);color:var(--muted)}
   /* доходы — зелёным */
   .cal-ev.income{background:rgba(22,163,74,.16);color:var(--ok)}
   /* обязательные платежи — оранжевым */
   .cal-ev.bill{background:rgba(217,119,6,.16);color:var(--warn)}
-  .cal-dot{position:absolute;top:4px;right:5px;width:6px;height:6px;border-radius:50%;background:var(--bad)}
   .cal-more{font-size:9px;color:var(--muted);padding:0 4px}
   .cal-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px}
   .cal-sum{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
   .cal-sum .k{color:var(--muted);font-size:12px}
   .cal-sum .v{font-weight:800;font-size:16px}
+  .cal-legend{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px;font-size:11px;color:var(--muted)}
+  .cal-legend .sw{display:inline-block;width:12px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+  .cal-legend .sw.shift{background:var(--brand)}
+  .cal-legend .sw.task{background:var(--muted)}
+  .cal-legend .sw.bill{background:var(--warn)}
+  .cal-legend .sw.income{background:var(--ok)}
   @media(max-width:520px){
-    .cal-day{min-height:72px}
-    .cal-ev{font-size:9px;padding:1px 3px}
-    .cal-num{font-size:12px}
+    .cal-day{min-height:96px;padding:4px 3px}
+    .cal-ev{font-size:10px;padding:1px 3px}
+    .cal-num{font-size:14px}
+    .cal-stripe{width:12px;height:3px}
   }
   @media(max-width:900px){
     .app{grid-template-columns:1fr}
@@ -394,6 +414,12 @@
       </div>
 
       <div class="cal-grid" id="calGrid"></div>
+      <div class="cal-legend">
+        <span><i class="sw shift"></i>смена</span>
+        <span><i class="sw task"></i>событие</span>
+        <span><i class="sw bill"></i>платёж</span>
+        <span><i class="sw income"></i>доход</span>
+      </div>
 
       <div class="cal-sum" id="calSummary"></div>
 
@@ -548,7 +574,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 0.8. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 0.9. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -617,6 +643,7 @@
   let qiAccount = '';
   function openQuickInput(opts){
     opts = opts || {};
+    resetDayDialog();
     qiSum = '';
     qiDate = opts.date || todayISO();
     qiAccount = opts.accountId || (primaryAccount() ? primaryAccount().id : '');
@@ -692,8 +719,12 @@
 
   // ---------- модальные окна (одно окно за раз) ----------
   let activeModal = null;
+  // если открыт диалог дня календаря — модалка его перезапишет, сбрасываем флаг
+  let dayDialogReset = null;
+  function resetDayDialog(){ try{ if(dayDialogReset) dayDialogReset(); }catch(e){} dayDialogReset=null; }
   function ask(opts){
     return new Promise(resolve=>{
+      resetDayDialog();
       if(activeModal){ const prev=activeModal; activeModal=null; try{ prev(opts.input ? null : false); }catch(e){} }
       activeModal = resolve;
       const input=opts.input ? `<input id="modalInput" value="${esc(opts.defaultValue||'')}" style="margin-top:10px">` : '';
@@ -1282,31 +1313,46 @@
       const isToday = iso === today;
       const shifts = state.shifts.filter(s=>s.date===iso);
       const tasks = state.tasks.filter(t=>t.date===iso);
+      const incomes = state.transactions.filter(t=>t.kind==='income' && !t.planned && t.date===iso);
+      const billsDue = duePaymentsFor(iso);
       const evs = [];
       shifts.slice(0,2).forEach(s=>{
         const hours = shiftHours(s);
         const pay = hours*(Number(s.rate)||0);
         evs.push(`<div class="cal-ev shift" title="${esc(s.start)}–${esc(s.end)}"><span class="t">${esc(s.start)}–${esc(s.end)}</span><span class="p">${hours.toFixed(1)} ч${pay? ' · '+money(pay):''}</span></div>`);
       });
-      // доходы — зелёным
-      const incomes = state.transactions.filter(t=>t.kind==='income' && !t.planned && t.date===iso);
-      incomes.slice(0,2).forEach(t=>{
+      billsDue.slice(0,1).forEach(p=>{
+        evs.push(`<div class="cal-ev bill" title="${esc(p.name)}">${esc(p.name)}</div>`);
+      });
+      incomes.slice(0,1).forEach(t=>{
         evs.push(`<div class="cal-ev income" title="${esc(t.note||catName(t.categoryId))}">+${money(t.amount)}</div>`);
       });
-      // обязательные платежи со сроком в этот день
-      duePaymentsFor(iso).forEach(p=>{
-        evs.push(`<div class="cal-ev bill" title="${esc(p.name)}">${esc(p.name)} · ${money(p.amount)}</div>`);
-      });
-      if(!shifts.length && !incomes.length){
-        tasks.slice(0,2).forEach(t=>{
-          evs.push(`<div class="cal-ev" style="background:var(--chip-bg);color:var(--muted)">${esc(t.title)}</div>`);
+      // события (задачи) — если есть место
+      if(evs.length < 2){
+        tasks.slice(0, 2-evs.length).forEach(t=>{
+          evs.push(`<div class="cal-ev task" title="${esc(t.title)}">${esc(t.title)}</div>`);
         });
       }
-      const hasSomething = shifts.length>0 || tasks.length>0;
-      const extra = (shifts.length>2 || (shifts.length===0 && tasks.length>2)) ? `<div class="cal-more">+ ещё</div>` : '';
-      const dot = hasSomething ? '<span class="cal-dot"></span>' : '';
-      html += `<button class="cal-day${inMonth?'':' other'}${isPast?' past':''}${isToday?' today':''}" data-cal-day="${iso}" type="button">
-        <span class="cal-num">${d.getDate()}</span>${dot}${evs.join('')}${extra}</button>`;
+      // классы подсветки дня по тому, что в нём есть
+      const dayCls = [
+        inMonth?'':' other',
+        isPast?' past':'',
+        isToday?' today':'',
+        shifts.length?' has-shift':'',
+        tasks.length?' has-task':'',
+        billsDue.length?' has-bill':'',
+        incomes.length?' has-income':''
+      ].join('');
+      // цветные полоски — быстрый визуальный признак содержимого
+      const stripes = [
+        shifts.length?'<i class="cal-stripe shift" title="смена"></i>':'',
+        tasks.length?'<i class="cal-stripe task" title="событие"></i>':'',
+        billsDue.length?'<i class="cal-stripe bill" title="платёж"></i>':'',
+        incomes.length?'<i class="cal-stripe income" title="доход"></i>':''
+      ].join('');
+      const extra = (shifts.length>2) ? `<div class="cal-more">+ ещё</div>` : '';
+      html += `<button class="cal-day${dayCls}" data-cal-day="${iso}" type="button">
+        <span class="cal-num">${d.getDate()}</span>${stripes?`<div class="cal-stripes">${stripes}</div>`:''}${evs.join('')}${extra}</button>`;
     }
     $('calGrid').innerHTML = html;
 
@@ -1330,31 +1376,38 @@
   // выбранный день (для открытия формы с нужной датой)
   let calSelectedDay = todayISO();
 
-  // диалог дня: задачи + кнопка добавить
+  // диалог дня: что уже есть + «Добавить смену» / «Добавить событие»
+  let calDayDialogOpen = false;
   function showDayDialog(iso){
+    if(calDayDialogOpen) return;   // защита от случайного второго тапа
+    calDayDialogOpen = true;
+    dayDialogReset = ()=>{ calDayDialogOpen = false; };
     calSelectedDay = iso;
     const tasks = state.tasks.filter(t=>t.date===iso);
     const shifts = state.shifts.filter(s=>s.date===iso);
+    const incomes = state.transactions.filter(t=>t.kind==='income' && !t.planned && t.date===iso);
+    const bills = duePaymentsFor(iso);
     const body = `
-      <div class="list" style="max-height:40vh;overflow:auto;margin-top:8px">
-        ${shifts.map(s=>`<div class="item"><div><div class="title">${esc(s.start)}–${esc(s.end)}</div><div class="muted small">${shiftHours(s).toFixed(1)} ч</div></div><span class="chip brand">смена</span></div>`).join('')}
-        ${tasks.map(t=>`<div class="item ${t.done?'done':''}"><div class="row" style="align-items:flex-start"><input type="checkbox" data-toggle-task="${t.id}" ${t.done?'checked':''} style="width:auto;margin-top:4px"><div><div class="title">${esc(t.title)}</div><div class="muted small">${t.time||'без времени'} · ${t.priority==='high'?'важная':''}</div></div></div><button class="btn danger small" data-del-task="${t.id}">×</button></div>`).join('')}
-        ${(!tasks.length && !shifts.length) ? '<div class="empty">На этот день ничего не запланировано.</div>' : ''}
+      <div class="list" style="max-height:38vh;overflow:auto;margin-top:8px">
+        ${shifts.map(s=>`<div class="item"><div><div class="title">Смена ${esc(s.start)}–${esc(s.end)}</div><div class="muted small">${shiftHours(s).toFixed(1)} ч · ${money(shiftHours(s)*(Number(s.rate)||0))}</div></div><span class="chip brand">смена</span></div>`).join('')}
+        ${bills.map(b=>`<div class="item"><div><div class="title">${esc(b.name)}</div><div class="muted small">${money(b.amount)} · срок сегодня</div></div><span class="chip warn">платёж</span></div>`).join('')}
+        ${incomes.map(t=>`<div class="item"><div><div class="title">${esc(t.note||catName(t.categoryId))}</div><div class="muted small">доход</div></div><span class="chip ok">+${money(t.amount)}</span></div>`).join('')}
+        ${tasks.map(t=>`<div class="item ${t.done?'done':''}"><div class="row" style="align-items:flex-start"><input type="checkbox" data-toggle-task="${t.id}" ${t.done?'checked':''} style="width:auto;margin-top:4px"><div><div class="title">${esc(t.title)}</div><div class="muted small">${t.time||'без времени'}${t.priority==='high'?' · важное':''}</div></div></div><button class="btn danger small" data-del-task="${t.id}" title="Удалить">×</button></div>`).join('')}
+        ${(!tasks.length && !shifts.length && !bills.length && !incomes.length) ? '<div class="empty">На этот день пока пусто.</div>' : ''}
       </div>
-      <div class="row" style="margin-top:12px">
-        <button class="btn primary small" id="dlgAddTask" type="button">+ задача</button>
-        <button class="btn ghost small" id="dlgAddShift" type="button">+ смена</button>
-        <button class="btn ghost small" id="dlgAddExpense" type="button">+ расход</button>
+      <div class="grid" style="grid-template-columns:1fr 1fr;gap:8px;margin-top:14px">
+        <button class="btn primary" id="dlgAddShift" type="button">+ Смена</button>
+        <button class="btn primary" id="dlgAddTask" type="button">+ Событие</button>
       </div>`;
     $('modalRoot').innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal" role="dialog" aria-modal="true">
-      <h3>${esc(fmtDate(iso))}</h3>${body}
-      <div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn ghost" id="modalClose" type="button">Закрыть</button></div>
+      <h3 style="margin-bottom:4px">${esc(fmtDate(iso))}</h3>${body}
+      <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn ghost" id="modalClose" type="button">Закрыть</button></div>
     </div></div>`;
-    $('modalClose').addEventListener('click',()=>{ $('modalRoot').innerHTML=''; });
-    $('modalBackdrop').addEventListener('click',e=>{ if(e.target.id==='modalBackdrop') $('modalRoot').innerHTML=''; });
-    $('dlgAddTask').addEventListener('click',()=>{ $('modalRoot').innerHTML=''; showPage('day'); $('dayDate').value=iso; renderDay(); $('taskTitle').focus(); });
-    $('dlgAddShift').addEventListener('click',()=>{ $('modalRoot').innerHTML=''; $('shiftDate').value=iso; showPage('work'); $('shiftStart').focus(); });
-    $('dlgAddExpense').addEventListener('click',()=>{ $('modalRoot').innerHTML=''; $('txDate').value=iso; showPage('money'); $('txKind').value='expense'; fillSelects(); $('txAmount').focus(); });
+    const close = ()=>{ calDayDialogOpen=false; dayDialogReset=null; $('modalRoot').innerHTML=''; };
+    $('modalClose').addEventListener('click',close);
+    $('modalBackdrop').addEventListener('click',e=>{ if(e.target.id==='modalBackdrop') close(); });
+    $('dlgAddTask').addEventListener('click',()=>{ close(); $('dayDate').value=iso; showPage('day'); renderDay(); $('taskTitle').focus(); });
+    $('dlgAddShift').addEventListener('click',()=>{ close(); $('shiftDate').value=iso; showPage('work'); $('shiftStart').focus(); });
   }
 
   // ---------- работа ----------
