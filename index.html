@@ -180,6 +180,11 @@
   /* предпросмотр смены в диалоге */
   .sd-preview{margin-top:12px;padding:10px 12px;border-radius:12px;background:var(--brand-soft);font-size:15px}
 
+  /* подсказка под нормой часов */
+  .norm-hint{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--brand-soft);font-size:14px;color:var(--info-ink)}
+  .norm-hint.ok{background:var(--ok-soft);color:var(--ok)}
+  .norm-hint b{font-size:15px}
+
   /* ---------- подушка ---------- */
   .fund-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 
@@ -198,6 +203,13 @@
     font-size:32px;font-weight:700;line-height:1;cursor:pointer;z-index:150;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center}
   .fab:active{transform:scale(.96)}
   @media(min-width:901px){ .fab{bottom:24px;right:24px} }
+
+  /* ---------- сворачиваемые списки ---------- */
+  .list-toggle{display:flex;justify-content:space-between;align-items:center;width:100%;background:transparent;border:0;padding:0;cursor:pointer;color:var(--ink);font:inherit;text-align:left}
+  .lt-title{display:flex;align-items:center;gap:8px;font-size:15px;font-weight:700}
+  .lt-arrow{color:var(--muted);font-size:15px;transition:transform .18s ease}
+  .list-toggle[aria-expanded="true"] .lt-arrow{transform:rotate(180deg)}
+  .lt-body{margin-top:10px}
 
   /* ---------- визуальные улучшения ---------- */
   /* 1. Плавные переходы цветов темы */
@@ -423,14 +435,20 @@
 
       <div class="two" style="margin-top:14px">
         <div class="card">
-          <div class="row spread"><h3>Операции за месяц</h3>
-            <select id="txFilter" style="width:auto">
-              <option value="all">все</option>
-              <option value="actual">фактические</option>
-              <option value="planned">плановые</option>
-            </select>
+          <button class="list-toggle" id="txToggle" type="button" aria-expanded="false" aria-controls="txBody">
+            <span class="lt-title">Операции за месяц <span class="chip" id="txCount">0</span></span>
+            <span class="lt-arrow" aria-hidden="true">▾</span>
+          </button>
+          <div class="lt-body" id="txBody" hidden>
+            <div class="row" style="margin-bottom:10px">
+              <select id="txFilter" style="width:auto">
+                <option value="all">все</option>
+                <option value="actual">фактические</option>
+                <option value="planned">плановые</option>
+              </select>
+            </div>
+            <div id="txList"></div>
           </div>
-          <div id="txList"></div>
         </div>
         <div class="card">
           <h3>Лимиты по категориям</h3>
@@ -611,7 +629,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 1.1. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 1.2. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -791,6 +809,14 @@
   function fmtDate(iso){ if(!iso) return '—'; const d=new Date(iso+'T00:00:00'); return new Intl.DateTimeFormat('ru-RU',{day:'numeric',month:'short',weekday:'short'}).format(d); }
   function monthName(m){ const d=new Date(m+'-01T00:00:00'); return new Intl.DateTimeFormat('ru-RU',{month:'long',year:'numeric'}).format(d); }
   function clampDay(y,m,day){ const last=new Date(y,m+1,0).getDate(); return Math.min(day,last); }
+  // склонение: 1 смена, 2 смены, 5 смен
+  function ruShiftWord(n){
+    const a=Math.abs(n)%100, b=a%10;
+    if(a>10 && a<20) return 'смен';
+    if(b===1) return 'смена';
+    if(b>=2 && b<=4) return 'смены';
+    return 'смен';
+  }
   function nextSalaryDate(day){
     const now=new Date(); const y=now.getFullYear(), m=now.getMonth();
     let d=new Date(y,m,clampDay(y,m,day));
@@ -1045,12 +1071,44 @@
     const rentDone = rentReserve > 0 && daysToRent === 0;
     // свободные деньги = баланс счётов минус отложенное на квартиру
     const freeUntilSalary = spend - rentReserve;
+
+    // ---- прогноз: хватит ли денег до прихода при текущем темпе трат ----
+    // берём фактические расходы за последние 7 дней (кроме плановых)
+    const forecast = (()=>{
+      const todayD = new Date(todayISO()+'T00:00:00');
+      let sum=0, activeDays=0;
+      for(let i=0;i<7;i++){
+        const d = new Date(todayD); d.setDate(d.getDate()-i);
+        const isoDay = localISO(d);
+        const dayTx = state.transactions.filter(t=>t.kind==='expense' && !t.planned && t.date===isoDay);
+        const s = dayTx.reduce((a,t)=>a+(Number(t.amount)||0),0);
+        sum += s;
+        if(s>0) activeDays++;
+      }
+      if(activeDays < 3) return { known:false };
+      const perDay = sum/7;
+      const need = perDay * days;
+      const diff = freeUntilSalary - need;
+      return { known:true, perDay, need, diff, daysToRunOut: perDay>0 ? Math.floor(freeUntilSalary/perDay) : 999 };
+    })();
+
+    let forecastText;
+    if(!forecast.known){
+      forecastText = 'без отложенного · мало данных для прогноза';
+    } else if(forecast.diff >= 0){
+      forecastText = `хватает с запасом ${money(forecast.diff)}`;
+    } else if(forecast.daysToRunOut < days){
+      const runOutDate = new Date(new Date(todayISO()+'T00:00:00')); runOutDate.setDate(runOutDate.getDate()+forecast.daysToRunOut);
+      forecastText = `не хватит: деньги до ${fmtDate(localISO(runOutDate))}`;
+    } else {
+      forecastText = `впритык · не хватит ${money(Math.abs(forecast.diff))}`;
+    }
     const rentGoalHint = rentDone
       ? 'срок сегодня — сумма готова'
       : `до ${fmtDate(localISO(rentDeadline))} (${daysToRent} дн.)`;
 
     $('kpis').innerHTML = [
-      kpi('Свободно до прихода', money(freeUntilSalary), `без отложенного на квартиру`),
+      kpi('Свободно до прихода', money(freeUntilSalary), forecastText),
       kpi('Отложено на квартиру', money(rentReserve), rentGoalHint),
       kpi('В день до прихода', money(safeDaily), `${nextIncome.kind.toLowerCase()} ${fmtDate(nextIncome.date)} · ${days} дн.`),
       kpi('Лимит на сегодня', money(state.settings.dailyLimit), `факт сегодня: ${money(todaySpent)}`),
@@ -1276,6 +1334,13 @@
     let shown=list.slice().sort((a,b)=>b.date.localeCompare(a.date));
     if(filter==='actual') shown=shown.filter(t=>!t.planned);
     if(filter==='planned') shown=shown.filter(t=>t.planned);
+    // счётчик и состояние сворачиваемого списка
+    if($('txCount')) $('txCount').textContent = String(shown.length);
+    const wantOpen = !!readPrefs().txListOpen;
+    if($('txToggle')){
+      $('txToggle').setAttribute('aria-expanded', wantOpen ? 'true' : 'false');
+      $('txBody').hidden = !wantOpen;
+    }
     $('txList').innerHTML = shown.length ? `<table class="table"><thead><tr><th>Дата</th><th>Операция</th><th>Счёт</th><th class="num">Сумма</th><th></th></tr></thead><tbody>`+
       shown.map(t=>{
         const sign=t.kind==='expense'?'−':t.kind==='income'?'+':'⇄';
@@ -1522,6 +1587,15 @@
     const normReached = norm>0 && hours>=norm;
     const hoursLeft = Math.max(0, norm-hours);
     const normPct = norm>0 ? Math.min(100, Math.round(hours/norm*100)) : 0;
+    // средняя длина смены в этом месяце (для «сколько смен до премии»)
+    const avgShift = shifts.length ? hours/shifts.length : 0;
+    const shiftsLeft = (!normReached && avgShift>0) ? Math.ceil(hoursLeft/avgShift) : 0;
+    // темп: сколько дней осталось до конца месяца и сколько часов нужно в день
+    const nowD = new Date();
+    const daysInM = new Date(nowD.getFullYear(), nowD.getMonth()+1, 0).getDate();
+    const dayOfM = (m===monthISO()) ? nowD.getDate() : daysInM;
+    const daysLeftInM = Math.max(1, daysInM - dayOfM);
+    const hoursPerDayNeeded = (!normReached && norm>0) ? hoursLeft/daysLeftInM : 0;
     $('workKpis').innerHTML=[
       kpi('Смен', shifts.length, monthName(m)),
       kpi('Часов', hours.toFixed(1), norm>0 ? `норма ${norm} ч · ${normPct}%` : 'за месяц'),
@@ -1542,9 +1616,12 @@
             <span class="goal-big ${normReached?'ok':''}">${hours.toFixed(0)} <span class="muted">из ${norm} ч</span></span>
           </div>
           <div class="progress goal-bar ${normReached?'ok':''}" style="height:14px;margin-top:10px"><i style="width:${normPct}%"></i></div>
-          <div class="muted small" style="margin-top:8px">${normReached
-            ? `Норма выполнена · премия +${money(bonus)} (в общий доход не входит)`
-            : `До премии +${money(bonus)} осталось ${hoursLeft.toFixed(1)} ч`}</div>`;
+          <div class="norm-hint ${normReached?'ok':''}">
+            ${normReached
+              ? `<b>Норма выполнена</b> · премия <b class="money-pos">+${money(bonus)}</b> <span class="muted small">(в общий доход не входит)</span>`
+              : `<b>До премии ${money(bonus)}</b> · осталось <b>${shiftsLeft} ${ruShiftWord(shiftsLeft)}</b> по ${avgShift.toFixed(1)} ч
+                 <div class="muted small">нужно ${hoursPerDayNeeded.toFixed(1)} ч в день до конца месяца</div>`}
+          </div>`;
       }
     }
 
@@ -1675,6 +1752,14 @@
   $('quickShift').addEventListener('click',()=>{ showPage('work'); $('shiftDate').focus(); });
   $('moneyMonth').addEventListener('change',renderMoney);
   $('txFilter').addEventListener('change',renderMoney);
+
+  // сворачиваемый список операций: состояние запоминаем между перезагрузками
+  function setTxOpen(open){
+    $('txToggle').setAttribute('aria-expanded', open ? 'true' : 'false');
+    $('txBody').hidden = !open;
+    writePrefs(Object.assign({}, readPrefs(), { txListOpen: !!open }));
+  }
+  $('txToggle').addEventListener('click', ()=>setTxOpen($('txToggle').getAttribute('aria-expanded')!=='true'));
   $('txKind').addEventListener('change',fillSelects);
   $('dayDate').addEventListener('change',renderDay);
   $('dayToday').addEventListener('click',()=>{ $('dayDate').value=todayISO(); renderDay(); });
