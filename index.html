@@ -185,6 +185,12 @@
   .norm-hint.ok{background:var(--ok-soft);color:var(--ok)}
   .norm-hint b{font-size:15px}
 
+  /* калькулятор расходов */
+  .calc-result{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--brand-soft);border:1px solid var(--info-line);color:var(--info-ink)}
+  .calc-result .big{font-size:26px;font-weight:800;font-variant-numeric:tabular-nums}
+  .calc-result .row{margin-top:6px;font-size:13px}
+  .calc-result.bad{background:var(--bad-soft);border-color:var(--bad-line);color:var(--bad)}
+
   /* ---------- подушка ---------- */
   .fund-row{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
 
@@ -551,8 +557,35 @@
     <section id="page-settings" class="page">
       <div class="topbar"><div><h1>Настройки</h1><div class="sub">Данные хранятся локально. Делайте экспорт-резервную копию.</div></div></div>
 
-      <div class="card">
-        <h3>Основное</h3>
+      <div class="card" style="margin-top:14px">
+        <div class="row spread"><h3>Обязательные платежи</h3><button class="btn ghost small" id="addBill">+ платёж</button></div>
+        <p class="muted small" style="margin:6px 0 10px">Регулярные платежи со сроком: квартира, спортзал и т. п. Нажмите «Оплатить» — создастся расход и статус обновится.</p>
+        <div id="billSettingsList" class="list"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <button class="list-toggle" id="calcToggle" type="button" aria-expanded="false" aria-controls="calcBody">
+          <span class="lt-title">Калькулятор: сколько тратить в день</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="lt-body" id="calcBody" hidden>
+          <p class="muted small" style="margin:0 0 10px">Сколько можно тратить в день, чтобы дожить до прихода и откладывать на мечту.</p>
+          <div class="form-grid">
+            <label>Мечта<input id="calcDreamName" placeholder="например, ноутбук"></label>
+            <label>Сколько стоит, ₽<input id="calcDreamCost" type="number" min="0" step="500"></label>
+            <label>Уже накоплено, ₽<input id="calcDreamSaved" type="number" min="0" step="100"></label>
+            <label>Хочу накопить за (месяцев)<input id="calcDreamMonths" type="number" min="1" max="120" value="6"></label>
+          </div>
+          <div id="calcResult" class="calc-result"></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <button class="list-toggle" id="generalToggle" type="button" aria-expanded="false" aria-controls="generalBody">
+          <span class="lt-title">Основное</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="lt-body" id="generalBody" hidden>
         <form id="settingsForm" class="form-grid">
           <label>Ваше имя<input id="setName"></label>
           <label>Лимит на день, ₽<input id="setDailyLimit" type="number" min="0" step="50"></label>
@@ -567,6 +600,10 @@
           <label>Срок квартиры (день месяца)<input id="setRentDay" type="number" min="1" max="31"></label>
           <label>Подушка: собрано, ₽<input id="setFundSaved" type="number" min="0" step="100"></label>
           <label>Подушка: цель, ₽<input id="setFundTarget" type="number" min="0" step="100"></label>
+          <label>Мечта: название<input id="setDreamName" placeholder="например, ноутбук"></label>
+          <label>Мечта: стоимость, ₽<input id="setDreamCost" type="number" min="0" step="500"></label>
+          <label>Мечта: накоплено, ₽<input id="setDreamSaved" type="number" min="0" step="100"></label>
+          <label>Мечта: срок, месяцев<input id="setDreamMonths" type="number" min="1" max="120"></label>
           <label>Тема
             <select id="setTheme">
               <option value="auto">как в системе</option>
@@ -576,27 +613,38 @@
           </label>
           <button class="btn primary" type="submit">Сохранить</button>
         </form>
-      </div>
-
-      <div class="card" style="margin-top:14px">
-        <div class="row spread"><h3>Обязательные платежи</h3><button class="btn ghost small" id="addBill">+ платёж</button></div>
-        <p class="muted small" style="margin:6px 0 10px">Регулярные платежи со сроком: квартира, спортзал и т. п. Нажмите «Оплатить» — создастся расход и статус обновится.</p>
-        <div id="billSettingsList" class="list"></div>
+        </div>
       </div>
 
       <div class="two" style="margin-top:14px">
         <div class="card">
-          <div class="row spread"><h3>Счета</h3><button class="btn ghost small" id="addAccount">+ счёт</button></div>
-          <div id="accountList" class="list"></div>
+          <button class="list-toggle" id="accountsToggle" type="button" aria-expanded="false" aria-controls="accountsBody">
+            <span class="lt-title">Счета</span>
+            <span class="lt-arrow" aria-hidden="true">▾</span>
+          </button>
+          <div class="lt-body" id="accountsBody" hidden>
+            <div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="addAccount">+ счёт</button></div>
+            <div id="accountList" class="list"></div>
+          </div>
         </div>
         <div class="card">
-          <div class="row spread"><h3>Категории и лимиты</h3><button class="btn ghost small" id="addCategory">+ категория</button></div>
-          <div id="categoryList" class="list"></div>
+          <button class="list-toggle" id="categoriesToggle" type="button" aria-expanded="false" aria-controls="categoriesBody">
+            <span class="lt-title">Категории и лимиты</span>
+            <span class="lt-arrow" aria-hidden="true">▾</span>
+          </button>
+          <div class="lt-body" id="categoriesBody" hidden>
+            <div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="addCategory">+ категория</button></div>
+            <div id="categoryList" class="list"></div>
+          </div>
         </div>
       </div>
 
       <div class="card" style="margin-top:14px">
-        <h3>Резервная копия</h3>
+        <button class="list-toggle" id="backupToggle" type="button" aria-expanded="false" aria-controls="backupBody">
+          <span class="lt-title">Резервная копия</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="lt-body" id="backupBody" hidden>
         <div class="row">
           <button class="btn primary" id="exportJson">Экспорт JSON</button>
           <button class="btn ghost" id="exportCsv">Экспорт операций CSV</button>
@@ -611,25 +659,36 @@
           <button class="btn ghost small" id="exportBackupNow">Скачать копию сейчас</button>
           <button class="btn ghost small" id="clearSample">Очистить демо-данные</button>
         </div>
+        </div>
       </div>
 
       <div class="card" style="margin-top:14px">
-        <h3>История и восстановление</h3>
+        <button class="list-toggle" id="historyToggle" type="button" aria-expanded="false" aria-controls="historyBody">
+          <span class="lt-title">История и восстановление</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="lt-body" id="historyBody" hidden>
         <p class="muted small">Каждое ваше изменение сохраняется сразу — и ещё на 30 шагов назад. Выберите точку и вернитесь к ней.</p>
         <div id="backupList" class="list"></div>
+        </div>
       </div>
 
       <div class="card" style="margin-top:14px">
-        <h3>Установка на телефон</h3>
+        <button class="list-toggle" id="installToggle" type="button" aria-expanded="false" aria-controls="installBody">
+          <span class="lt-title">Установка на телефон</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="lt-body" id="installBody" hidden>
         <p class="muted small" id="installHint">Если браузер предлагает установку, нажмите кнопку ниже. На iPhone: Поделиться → На экран «Домой». На Android: меню браузера → Установить приложение / Добавить на главный экран.</p>
         <div class="row">
           <button class="btn primary" id="installApp" style="display:none">Установить</button>
           <span class="chip brand" id="installStatus">PWA-режим</span>
         </div>
+        </div>
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 1.2. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 1.4. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -1485,27 +1544,39 @@
   // всплывающее окно создания смены прямо из календаря
   let shiftDialogOpen = false;
   let shiftDlgDup = false;
-  function openShiftDialog(iso){
+  function openShiftDialog(iso, shiftId){
     if(shiftDialogOpen) return;
     shiftDialogOpen = true;
     shiftDlgDup = false;
+    const editing = shiftId ? state.shifts.find(s=>s.id===shiftId) : null;
     const lastRate = Number(state.settings.lastRate) || 0;
     const lastStart = state.settings.lastStart || '09:00';
     const lastEnd = state.settings.lastEnd || '18:00';
+    const initStart = editing ? editing.start : lastStart;
+    const initEnd = editing ? editing.end : lastEnd;
+    const initRate = editing ? (Number(editing.rate)||0) : lastRate;
+    const initNote = editing ? (editing.note||'') : '';
     $('modalRoot').innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal" role="dialog" aria-modal="true">
-      <div class="row spread"><h3 style="margin:0">Смена · ${esc(fmtDate(iso))}</h3><button class="btn ghost small" id="sdClose" type="button">✕</button></div>
+      <div class="row spread"><h3 style="margin:0">${editing ? 'Смена' : 'Новая смена'} · ${esc(fmtDate(iso))}</h3><button class="btn ghost small" id="sdClose" type="button" aria-label="Закрыть">✕</button></div>
+      ${editing ? `<div class="row" style="margin-top:6px;flex-wrap:wrap;gap:6px"><button class="btn ghost small" id="sdPrevDay" type="button">← Днём раньше</button><button class="btn ghost small" id="sdNextDay" type="button">Днём позже →</button></div>` : ''}
       <div class="form-grid" style="margin-top:12px">
-        <label>Начало<input id="sdStart" type="time" value="${esc(lastStart)}"></label>
-        <label>Конец<input id="sdEnd" type="time" value="${esc(lastEnd)}"></label>
-        <label>Ставка/час, ₽<input id="sdRate" type="number" min="0" step="1" value="${lastRate||''}" inputmode="numeric"></label>
-        <label>Заметка<input id="sdNote" placeholder="необязательно"></label>
+        <label>Начало<input id="sdStart" type="time" value="${esc(initStart)}"></label>
+        <label>Конец<input id="sdEnd" type="time" value="${esc(initEnd)}"></label>
+        <label>Ставка/час, ₽<input id="sdRate" type="number" min="0" step="1" value="${initRate||''}" inputmode="numeric"></label>
+        <label>Заметка<input id="sdNote" placeholder="необязательно" value="${esc(initNote)}"></label>
       </div>
       <div class="sd-preview" id="sdPreview"></div>
-      <div class="row" style="margin-top:14px;justify-content:flex-end">
-        <button class="btn ghost" id="sdCancel" type="button">Отмена</button>
-        <button class="btn primary" id="sdSave" type="button" style="min-width:150px">Сохранить</button>
+      <div class="row" style="margin-top:14px;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div class="row">
+          ${editing ? `<button class="btn danger small" id="sdDelete" type="button">Удалить смену</button>` : ''}
+        </div>
+        <div class="row">
+          <button class="btn ghost" id="sdCancel" type="button">Отмена</button>
+          <button class="btn primary" id="sdSave" type="button" style="min-width:150px">${editing ? 'Сохранить' : 'Добавить'}</button>
+        </div>
       </div>
     </div></div>`;
+    let curIso = iso;
     const startEl=$('sdStart'), endEl=$('sdEnd'), rateEl=$('sdRate');
     function updatePreview(){
       const s=startEl.value, e=endEl.value, r=Number(rateEl.value)||0;
@@ -1516,8 +1587,7 @@
     }
     [startEl,endEl,rateEl].forEach(el=>{ el.addEventListener('input',updatePreview); el.addEventListener('change',updatePreview); });
     updatePreview();
-    startEl.focus();
-    const close = ()=>{ shiftDialogOpen=false; $('modalRoot').innerHTML=''; };
+    const close = ()=>{ shiftDialogOpen=false; dayDialogReset=null; $('modalRoot').innerHTML=''; };
     dayDialogReset = ()=>{ shiftDialogOpen=false; };
     $('sdClose').addEventListener('click',close);
     $('sdCancel').addEventListener('click',close);
@@ -1531,14 +1601,47 @@
       if(!(rate>0)){ notify('Укажите ставку за час — иначе доход не посчитается'); return; }
       shiftDlgDup = true;
       $('sdSave').disabled = true;
-      state.shifts.push({ id:uid(), date:iso, start, end, rate, place:'', note:$('sdNote').value.trim() });
-      state.settings.lastRate = rate;
-      state.settings.lastStart = start;
-      state.settings.lastEnd = end;
-      dayDialogReset=null; shiftDialogOpen=false;
-      $('modalRoot').innerHTML='';
-      commit(); notify('Смена ' + start + '–' + end + ' добавлена');
+      if(editing){
+        // правка существующей смены: меняем только время, ставку, заметку и дату (если сдвинули день)
+        editing.date = curIso;
+        editing.start = start;
+        editing.end = end;
+        editing.rate = rate;
+        editing.note = $('sdNote').value.trim();
+        state.settings.lastRate = rate;
+        state.settings.lastStart = start;
+        state.settings.lastEnd = end;
+        close();
+        commit(); notify('Смена обновлена');
+      } else {
+        state.shifts.push({ id:uid(), date:iso, start, end, rate, place:'', note:$('sdNote').value.trim() });
+        state.settings.lastRate = rate;
+        state.settings.lastStart = start;
+        state.settings.lastEnd = end;
+        close();
+        commit(); notify('Смена ' + start + '–' + end + ' добавлена');
+      }
     });
+    if(editing){
+      $('sdDelete').addEventListener('click',async()=>{
+        if(shiftDlgDup) return;
+        if(await askConfirm('Удалить смену '+editing.start+'–'+editing.end+' ?','Удалить смену')){
+          shiftDlgDup = true;
+          state.shifts = state.shifts.filter(s=>s.id!==editing.id);
+          close();
+          commit(); notify('Смена удалена');
+        }
+      });
+      // сдвиг на соседний день, если промахнулся с датой
+      const moveDay = (delta)=>{
+        const d = new Date(curIso+'T00:00:00'); d.setDate(d.getDate()+delta);
+        curIso = localISO(d);
+        $('modalRoot').querySelector('h3').textContent = 'Смена · ' + fmtDate(curIso);
+      };
+      $('sdPrevDay').addEventListener('click',()=>moveDay(-1));
+      $('sdNextDay').addEventListener('click',()=>moveDay(1));
+    }
+    startEl.focus();
   }
 
   // диалог дня: что уже есть + «Добавить смену» / «Добавить событие»
@@ -1554,7 +1657,16 @@
     const bills = duePaymentsFor(iso);
     const body = `
       <div class="list" style="max-height:38vh;overflow:auto;margin-top:8px">
-        ${shifts.map(s=>`<div class="item"><div><div class="title">Смена ${esc(s.start)}–${esc(s.end)}</div><div class="muted small">${shiftHours(s).toFixed(1)} ч · ${money(shiftHours(s)*(Number(s.rate)||0))}</div></div><span class="chip brand">смена</span></div>`).join('')}
+        ${shifts.map(s=>`<div class="item">
+          <div style="flex:1;min-width:0;cursor:pointer" data-edit-shift="${s.id}" title="Нажмите, чтобы изменить время">
+            <div class="title">Смена ${esc(s.start)}–${esc(s.end)}</div>
+            <div class="muted small">${shiftHours(s).toFixed(1)} ч · ${money(shiftHours(s)*(Number(s.rate)||0))}${s.note?' · '+esc(s.note):''}</div>
+          </div>
+          <div class="row" style="gap:6px">
+            <button class="btn ghost small" data-edit-shift="${s.id}" type="button" title="Изменить время">✎</button>
+            <button class="btn danger small" data-del-shift="${s.id}" type="button" title="Удалить смену">×</button>
+          </div>
+        </div>`).join('')}
         ${bills.map(b=>`<div class="item"><div><div class="title">${esc(b.name)}</div><div class="muted small">${money(b.amount)} · срок сегодня</div></div><span class="chip warn">платёж</span></div>`).join('')}
         ${incomes.map(t=>`<div class="item"><div><div class="title">${esc(t.note||catName(t.categoryId))}</div><div class="muted small">доход</div></div><span class="chip ok">+${money(t.amount)}</span></div>`).join('')}
         ${tasks.map(t=>`<div class="item ${t.done?'done':''}"><div class="row" style="align-items:flex-start"><input type="checkbox" data-toggle-task="${t.id}" ${t.done?'checked':''} style="width:auto;margin-top:4px"><div><div class="title">${esc(t.title)}</div><div class="muted small">${t.time||'без времени'}${t.priority==='high'?' · важное':''}</div></div></div><button class="btn danger small" data-del-task="${t.id}" title="Удалить">×</button></div>`).join('')}
@@ -1573,6 +1685,15 @@
     $('modalBackdrop').addEventListener('click',e=>{ if(e.target.id==='modalBackdrop') close(); });
     $('dlgAddTask').addEventListener('click',()=>{ close(); $('dayDate').value=iso; showPage('day'); renderDay(); $('taskTitle').focus(); });
     $('dlgAddShift').addEventListener('click',()=>{ close(); openShiftDialog(iso); });
+    // редактирование смены прямо из окна дня
+    const shiftsBox = $('modalRoot');
+    const onShiftEdit = e=>{
+      const eb = e.target.closest('[data-edit-shift]');
+      if(!eb) return;
+      shiftsBox.removeEventListener('click', onShiftEdit);
+      close(); openShiftDialog(iso, eb.dataset.editShift);
+    };
+    shiftsBox.addEventListener('click', onShiftEdit);
   }
 
   // ---------- работа ----------
@@ -1654,6 +1775,11 @@
     }
   }
   function renderSettings(){
+    // калькулятор мечты берёт значения из настроек «Мечта», но позволяет менять локально
+    if($('calcDreamName') && !$('calcDreamName').value) $('calcDreamName').value = state.settings.dreamName||'';
+    if($('calcDreamCost') && !$('calcDreamCost').value) $('calcDreamCost').value = state.settings.dreamCost||0;
+    if($('calcDreamSaved') && !$('calcDreamSaved').value) $('calcDreamSaved').value = state.settings.dreamSaved||0;
+    if($('calcDreamMonths') && !$('calcDreamMonths').value) $('calcDreamMonths').value = state.settings.dreamMonths||6;
     $('setName').value=state.settings.name||'';
     $('setDailyLimit').value=state.settings.dailyLimit||0;
     $('setAdvanceFrom').value=state.settings.advanceFrom||1;
@@ -1667,6 +1793,10 @@
     $('setRentDay').value=state.settings.rentDay||10;
     $('setFundSaved').value=state.settings.fundSaved||0;
     $('setFundTarget').value=state.settings.fundTarget||5000;
+    $('setDreamName').value=state.settings.dreamName||'';
+    $('setDreamCost').value=state.settings.dreamCost||0;
+    $('setDreamSaved').value=state.settings.dreamSaved||0;
+    $('setDreamMonths').value=state.settings.dreamMonths||6;
     $('setTheme').value = readPrefs().theme || 'auto';
     $('accountList').innerHTML=state.accounts.map(a=>`
       <div class="item ${isIdleAccount(a)&&!a.primary?'idle':''}">
@@ -1684,6 +1814,7 @@
     if($('clearSample')) $('clearSample').disabled = !storageOK;
     renderBillSettings();
     renderBackups();
+    renderCalc();
   }
 
   function renderBillSettings(){
@@ -1760,6 +1891,57 @@
     writePrefs(Object.assign({}, readPrefs(), { txListOpen: !!open }));
   }
   $('txToggle').addEventListener('click', ()=>setTxOpen($('txToggle').getAttribute('aria-expanded')!=='true'));
+
+  // сворачиваемые блоки настроек — состояние запоминаем в prefs (по ключу)
+  function setupToggle(toggleId, bodyId, prefKey){
+    const btn = $(toggleId), body = $(bodyId);
+    if(!btn || !body) return;
+    const apply = (open)=>{ btn.setAttribute('aria-expanded', open ? 'true':'false'); body.hidden = !open; };
+    apply(!!readPrefs()[prefKey]);
+    btn.addEventListener('click', ()=>{
+      const open = btn.getAttribute('aria-expanded')!=='true';
+      apply(open);
+      writePrefs(Object.assign({}, readPrefs(), { [prefKey]: open }));
+    });
+  }
+  setupToggle('calcToggle','calcBody','calcOpen');
+  setupToggle('generalToggle','generalBody','generalOpen');
+  setupToggle('accountsToggle','accountsBody','accountsOpen');
+  setupToggle('categoriesToggle','categoriesBody','categoriesOpen');
+  setupToggle('backupToggle','backupBody','backupOpen');
+  setupToggle('historyToggle','historyBody','historyOpen');
+  setupToggle('installToggle','installBody','installOpen');
+
+  // ---------- калькулятор: сколько тратить в день ----------
+  function readCalcInputs(){
+    return {
+      name: ($('calcDreamName')?.value || '').trim(),
+      cost: Number($('calcDreamCost')?.value)||0,
+      saved: Number($('calcDreamSaved')?.value)||0,
+      months: Math.max(1, Number($('calcDreamMonths')?.value)||6)
+    };
+  }
+  function renderCalc(){
+    const box=$('calcResult'); if(!box) return;
+    const c = readCalcInputs();
+    const nextIncome = nextIncomeWindow();
+    const days = nextIncome.days;
+    const free = spendableBalance() - (Number(state.settings.rentReserve)||0);
+    // сколько нужно откладывать в месяц, чтобы накопить на мечту за N месяцев
+    const needPerMonth = c.cost>0 ? Math.max(0, c.cost-c.saved)/c.months : 0;
+    const leftAfterSaving = free - needPerMonth;
+    const perDay = days>0 ? Math.max(0, leftAfterSaving/days) : 0;
+    box.className = 'calc-result' + (perDay<=0 && c.cost>0 ? ' bad' : '');
+    box.innerHTML = `
+      <div class="big">${money(Math.floor(perDay))} <span style="font-size:14px;font-weight:600">в день</span></div>
+      <div class="row">чтобы дожить до прихода (${days} дн.)${c.name?` и накопить на «${esc(c.name)}»`:''}</div>
+      <div class="row">Откладывать на мечту: <b>${money(Math.ceil(needPerMonth))}</b> в месяц</div>
+      <div class="row">Свободно сейчас: <b>${money(free)}</b></div>
+      ${c.cost>0 && leftAfterSaving<=0 ? '<div class="row">Не хватает на откладывание — уменьшите срок или увеличьте доход.</div>' : ''}`;
+  }
+  ['calcDreamName','calcDreamCost','calcDreamSaved','calcDreamMonths'].forEach(id=>{
+    const el=$(id); if(el) el.addEventListener('input', renderCalc);
+  });
   $('txKind').addEventListener('change',fillSelects);
   $('dayDate').addEventListener('change',renderDay);
   $('dayToday').addEventListener('click',()=>{ $('dayDate').value=todayISO(); renderDay(); });
@@ -1879,7 +2061,12 @@
     state.settings.rentDay=Math.min(31,Math.max(1,Number($('setRentDay').value)||10));
     state.settings.fundSaved=Number($('setFundSaved').value)||0;
     state.settings.fundTarget=Number($('setFundTarget').value)||5000;
+    state.settings.dreamName=$('setDreamName').value.trim();
+    state.settings.dreamCost=Number($('setDreamCost').value)||0;
+    state.settings.dreamSaved=Number($('setDreamSaved').value)||0;
+    state.settings.dreamMonths=Math.max(1,Number($('setDreamMonths').value)||6);
     clearDraft($('settingsForm')); commit(); notify('Настройки сохранены');
+    renderCalc();
   });
 
   $('addAccount').addEventListener('click',async()=>{
@@ -1916,6 +2103,7 @@
     const delTask=e.target.closest('[data-del-task]')?.dataset.delTask;
     const toggleTask=e.target.closest('[data-toggle-task]')?.dataset.toggleTask;
     const delShift=e.target.closest('[data-del-shift]')?.dataset.delShift;
+    const editShift=e.target.closest('[data-edit-shift]')?.dataset.editShift;
     const delAcc=e.target.closest('[data-del-account]')?.dataset.delAccount;
     const delCat=e.target.closest('[data-del-category]')?.dataset.delCategory;
     const delBill=e.target.closest('[data-del-bill]')?.dataset.delBill;
@@ -1928,6 +2116,12 @@
     if(delTask){ if(await askConfirm('Удалить задачу?')){ state.tasks=state.tasks.filter(t=>t.id!==delTask); commit(); notify('Задача удалена'); } }
     if(toggleTask){ const t=state.tasks.find(x=>x.id===toggleTask); if(t){ t.done=!t.done; doSave(); renderAll(); } }
     if(delShift){ if(await askConfirm('Удалить смену?')){ state.shifts=state.shifts.filter(s=>s.id!==delShift); commit(); notify('Смена удалена'); } }
+    if(editShift){
+      // правка из списка «Работа» или из окна дня (есть data-edit-shift)
+      const sh = state.shifts.find(s=>s.id===editShift);
+      if(sh){ resetDayDialog(); openShiftDialog(sh.date, sh.id); }
+      return;
+    }
     if(delAcc){ if(await askConfirm('Удалить счёт? Операции с ним останутся, но будут без счёта.')){ state.accounts=state.accounts.filter(a=>a.id!==delAcc); commit(); notify('Счёт удалён'); } }
     if(makePrimary){ state.accounts.forEach(a=>{ a.primary = (a.id===makePrimary); }); commit(); notify('Основной счёт изменён'); }
     if(delCat){ if(await askConfirm('Удалить категорию?')){ state.categories=state.categories.filter(c=>c.id!==delCat); commit(); notify('Категория удалена'); } }
