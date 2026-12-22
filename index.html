@@ -657,7 +657,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 1.7. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 1.8. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -1536,15 +1536,10 @@
     const mDone = mTasks.filter(t=>t.done).length;
     const mTx = state.transactions.filter(t=>(t.date||'').slice(0,7)===calMonth && !t.planned);
     const mExp = mTx.filter(t=>t.kind==='expense').reduce((s,t)=>s+Number(t.amount||0),0);
-    // ожидаемый аванс: 30% от дохода за этот месяц, придёт в начале следующего месяца
-    const advanceRate = 0.3;
-    const mAdvance = Math.round(mPay * advanceRate);
-    const advMonth = nextMonth(calMonth);
     $('calSummary').innerHTML = [
       [monthName(calMonth), ''],
       [`${mShifts.length} смен`, `${mHours.toFixed(1)} ч`],
       [money(mPay), 'ожидаемый доход'],
-      [money(mAdvance), `ожидаемый аванс придет в ${monthName(advMonth)}`],
       [`${mDone}/${mTasks.length}`, 'задач выполнено'],
       [money(mExp), 'расходов']
     ].filter(x=>x[0]).map(([v,k])=>`<div><div class="k">${esc(k||'месяц')}</div><div class="v">${esc(v)}</div></div>`).join('');
