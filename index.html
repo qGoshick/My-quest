@@ -559,9 +559,9 @@
         <form id="settingsForm" class="form-grid">
           <label>Ваше имя<input id="setName"></label>
           <label>Лимит на день, ₽<input id="setDailyLimit" type="number" min="0" step="50"></label>
-          <label>Аванс: с<input id="setAdvanceFrom" type="number" min="1" max="31"></label>
-          <label>Аванс: по<input id="setAdvanceTo" type="number" min="1" max="31"></label>
-          <label>Зарплата: день месяца<input id="setSalaryDay" type="number" min="1" max="31"></label>
+          <label>Аванс: день (за прошлый месяц)<input id="setAdvanceTo" type="number" min="1" max="31"></label>
+          <label>Зарплата: с<input id="setSalaryFrom" type="number" min="1" max="31"></label>
+          <label>Зарплата: по<input id="setSalaryDay" type="number" min="1" max="31" placeholder="конец окна"></label>
           <label>Норма часов в месяц<input id="setNormHours" type="number" min="0" step="1"></label>
           <label>Премия за норму, ₽<input id="setBonus" type="number" min="0" step="500"></label>
           <label>Отложено на квартиру, ₽<input id="setRentReserve" type="number" min="0" step="100"></label>
@@ -657,7 +657,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 1.6. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 1.7. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -851,31 +851,53 @@
     if(localISO(d) < todayISO()) d=new Date(y,m+1,clampDay(y,m+1,day));
     return d;
   }
-  // Ближайший приход денег с учётом двух окон: аванс (1–5) и зарплата (21–26).
-  // Если сейчас «внутри» окна — деньги уже должны были прийти, идём к следующему окну.
+  // ---------- доходы: зарплата, аванс, окна выплат ----------
+  // Категории-маркеры: по ним понимаем, что именно пришло
+  function isSalaryTx(t){ return t.kind==='income' && t.categoryId==='cat_salary'; }
+  function isAdvanceTx(t){ return t.kind==='income' && t.categoryId==='cat_advance'; }
+
+  // Получена ли зарплата за месяц m (по факту: есть доход "Зарплата" в месяце m)
+  function salaryReceived(m){ return state.transactions.some(t=>isSalaryTx(t) && !t.planned && (t.date||'').slice(0,7)===m); }
+  // Получен ли аванс ЗА месяц m — он приходит в начале следующего месяца, поэтому ищем
+  // доход "Аванс" в месяце m+1 (или в m, если платят в том же)
+  function advanceReceived(forMonth){
+    const nm = nextMonth(forMonth);
+    return state.transactions.some(t=>isAdvanceTx(t) && !t.planned && ((t.date||'').slice(0,7)===nm || (t.date||'').slice(0,7)===forMonth));
+  }
+
+  // Ближайший приход денег. Окна: зарплата — период salaryFrom..salaryTo (по умолчанию 21–25),
+  // аванс — день advanceTo в начале следующего месяца (по умолчанию 5-е).
+  // Если приход за месяц уже получен (записан доход) — он пропускается.
   function nextIncomeWindow(){
     const s = state.settings || {};
-    const advTo = Math.min(31, Math.max(1, Number(s.advanceTo)||5));
-    // зарплата: день (salaryDay) — либо, для старых данных, окно salaryFrom..salaryTo
-    const salDay = Number(s.salaryDay)||0;
-    const salFrom = salDay>0 ? salDay : Math.max(1, Number(s.salaryFrom)||21);
-    const salTo = salDay>0 ? salDay : Math.min(31, Math.max(1, Number(s.salaryTo)||26));
+    const advDay = Math.min(31, Math.max(1, Number(s.advanceTo)||5));
+    const salFrom = Math.max(1, Number(s.salaryDay)||Number(s.salaryFrom)||21);
+    const salTo = Math.min(31, Math.max(salFrom, Number(s.salaryTo)||25));
     const today = todayISO();
-    const now = new Date();
-    // кандидаты: конец окна аванса и конец окна зарплаты — в этом и следующих двух месяцах
+    const now = new Date(today+'T00:00:00');
     const cands = [];
-    for(let add=0; add<=2; add++){
+    for(let add=0; add<=3; add++){
       const base = new Date(now.getFullYear(), now.getMonth()+add, 1);
       const y = base.getFullYear(), mo = base.getMonth();
-      cands.push({ kind:'Аванс',    date: new Date(y, mo, Math.min(advTo, new Date(y, mo+1, 0).getDate())) });
-      cands.push({ kind:'Зарплата', date: new Date(y, mo, Math.min(salTo, new Date(y, mo+1, 0).getDate())) });
+      const mIso = localISO(new Date(y, mo, 1)).slice(0,7);
+      const lastDay = new Date(y, mo+1, 0).getDate();
+      // зарплата — конец окна (к этому дню точно придёт)
+      if(!salaryReceived(mIso)){
+        cands.push({ kind:'Зарплата', date: new Date(y, mo, Math.min(salTo, lastDay)), month:mIso });
+      }
+      // аванс — за предыдущий месяц, приходит в начале текущего
+      const prev = new Date(y, mo-1, 1);
+      const prevIso = localISO(prev).slice(0,7);
+      if(!advanceReceived(prevIso)){
+        cands.push({ kind:'Аванс', date: new Date(y, mo, Math.min(advDay, lastDay)), month:prevIso });
+      }
     }
+    cands.sort((a,b)=>a.date-b.date);
     for(const c of cands){
-      if(salFrom>0 && c.kind==='Зарплата' && c.date.getDate() < salFrom) continue;
       const iso = localISO(c.date);
       if(iso >= today) return { kind:c.kind, date:iso, days: daysBetween(today, iso) };
     }
-    return { kind:'Зарплата', date: localISO(cands[cands.length-1].date), days: 0 };
+    return { kind:'Зарплата', date: today, days: 0 };
   }
   function daysBetween(a,b){ return Math.max(0, Math.round((new Date(b+'T00:00:00') - new Date(a+'T00:00:00'))/86400000)); }
   function shiftHours(s){
@@ -904,6 +926,7 @@
         {id:'cat_shop', name:'Покупки', kind:'expense', budget:3000},
         {id:'cat_other', name:'Прочее', kind:'expense', budget:2000},
         {id:'cat_salary', name:'Зарплата', kind:'income', budget:0},
+        {id:'cat_advance', name:'Аванс', kind:'income', budget:0},
         {id:'cat_debt_back', name:'Возврат долга', kind:'income', budget:0},
         {id:'cat_side', name:'Подработка', kind:'income', budget:0},
         {id:'cat_other_in', name:'Прочий доход', kind:'income', budget:0}
@@ -925,6 +948,10 @@
     if(!d.tasks) d.tasks=[]; if(!d.shifts) d.shifts=[]; if(!d.categories) d.categories=[];
     if(!Array.isArray(d.bills)) d.bills=[];
     if(!Array.isArray(d.billPayments)) d.billPayments=[];
+    // миграция: добавляем категорию «Аванс», если её ещё нет
+    if(!d.categories.some(c=>c.id==='cat_advance' || (c.kind==='income' && c.name==='Аванс'))){
+      d.categories.push({ id:'cat_advance', name:'Аванс', kind:'income', budget:0 });
+    }
     return d;
   }
 
@@ -1509,10 +1536,15 @@
     const mDone = mTasks.filter(t=>t.done).length;
     const mTx = state.transactions.filter(t=>(t.date||'').slice(0,7)===calMonth && !t.planned);
     const mExp = mTx.filter(t=>t.kind==='expense').reduce((s,t)=>s+Number(t.amount||0),0);
+    // ожидаемый аванс: 30% от дохода за этот месяц, придёт в начале следующего месяца
+    const advanceRate = 0.3;
+    const mAdvance = Math.round(mPay * advanceRate);
+    const advMonth = nextMonth(calMonth);
     $('calSummary').innerHTML = [
       [monthName(calMonth), ''],
       [`${mShifts.length} смен`, `${mHours.toFixed(1)} ч`],
       [money(mPay), 'ожидаемый доход'],
+      [money(mAdvance), `ожидаемый аванс придет в ${monthName(advMonth)}`],
       [`${mDone}/${mTasks.length}`, 'задач выполнено'],
       [money(mExp), 'расходов']
     ].filter(x=>x[0]).map(([v,k])=>`<div><div class="k">${esc(k||'месяц')}</div><div class="v">${esc(v)}</div></div>`).join('');
@@ -1825,10 +1857,10 @@
     if($('calcDreamMonths') && !$('calcDreamMonths').value) $('calcDreamMonths').value = state.settings.dreamMonths||6;
     $('setName').value=state.settings.name||'';
     $('setDailyLimit').value=state.settings.dailyLimit||0;
-    $('setAdvanceFrom').value=state.settings.advanceFrom||1;
     $('setAdvanceTo').value=state.settings.advanceTo||5;
-    // день зарплаты: если задан salaryDay — берём его, иначе из старого окна
-    $('setSalaryDay').value=state.settings.salaryDay||state.settings.salaryFrom||21;
+    // зарплата: период 「с … по …」; старые данные могут иметь только salaryDay
+    $('setSalaryFrom').value=state.settings.salaryFrom||state.settings.salaryDay||21;
+    $('setSalaryDay').value=state.settings.salaryTo||state.settings.salaryDay||25;
     $('setNormHours').value=state.settings.normHours||183;
     $('setBonus').value=state.settings.bonus||10000;
     $('setRentReserve').value=state.settings.rentReserve||0;
@@ -2081,12 +2113,13 @@
     state.settings.name=$('setName').value.trim();
     state.settings.dailyLimit=Number($('setDailyLimit').value)||0;
     const clampDayInput = (v,def)=>Math.min(31,Math.max(1,Number(v)||def));
-    state.settings.advanceFrom = clampDayInput($('setAdvanceFrom').value, 1);
     state.settings.advanceTo   = clampDayInput($('setAdvanceTo').value, 5);
-    state.settings.salaryDay = clampDayInput($('setSalaryDay').value, 21);
-    // зарплата приходит в один день; окно сбрасываем, чтобы не было расхождений
-    state.settings.salaryFrom = state.settings.salaryDay;
-    state.settings.salaryTo = state.settings.salaryDay;
+    // зарплата — период «с … по …» (рандомный день внутри), а не один день
+    const salFrom = clampDayInput($('setSalaryFrom').value, 21);
+    const salTo = Math.max(salFrom, clampDayInput($('setSalaryDay').value, 25));
+    state.settings.salaryFrom = salFrom;
+    state.settings.salaryTo = salTo;
+    state.settings.salaryDay = salTo;
     state.settings.normHours   = Number($('setNormHours').value)||0;
     state.settings.bonus       = Number($('setBonus').value)||0;
     state.settings.rentReserve=Number($('setRentReserve').value)||0;
@@ -2298,7 +2331,7 @@
   // имена полей для черновиков
   const NAMES = { txAmount:'amount', txDate:'date', txAccount:'account', txToAccount:'toAccount', txCategory:'category', txNote:'note', txPlanned:'planned',
     shiftDate:'date', shiftStart:'start', shiftEnd:'end', shiftRate:'rate', shiftNote:'note',
-    setName:'name', setDailyLimit:'dailyLimit', setAdvanceFrom:'advanceFrom', setAdvanceTo:'advanceTo',
+    setName:'name', setDailyLimit:'dailyLimit', setAdvanceTo:'advanceTo',
     setSalaryDay:'salaryDay', setNormHours:'normHours', setBonus:'bonus',
     setRentReserve:'rentReserve', setRentTarget:'rentTarget', setRentDay:'rentDay',
     setFundSaved:'fundSaved', setFundTarget:'fundTarget' };
