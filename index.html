@@ -166,6 +166,27 @@
   .goal-mid .muted{font-size:13px;font-weight:600}
   .goal-mid.ok{color:var(--ok)}
   .savings-row{min-width:0}
+  .goal-item{padding:14px 0}
+  .goal-item + .goal-item{border-top:1px solid var(--line)}
+  .goal-item:first-of-type{padding-top:4px}
+  .goal-plan{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--brand-soft);font-size:13px;color:var(--info-ink)}
+  .goal-plan.bad{background:var(--bad-soft);color:var(--bad)}
+
+  /* ---------- сравнение с прошлым месяцем ---------- */
+  .cmp-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .cmp-row:last-child{border-bottom:0}
+  .cmp-label{color:var(--muted);font-size:13px}
+  .cmp-value{font-weight:800;font-variant-numeric:tabular-nums}
+  .cmp-delta{font-size:13px;font-weight:700;padding:2px 8px;border-radius:999px;white-space:nowrap}
+  .cmp-delta.up{background:var(--ok-soft);color:var(--ok)}
+  .cmp-delta.down{background:var(--bad-soft);color:var(--bad)}
+  .cmp-delta.same{background:var(--chip-bg);color:var(--muted)}
+  .cmp-bars{display:flex;gap:10px;align-items:flex-end;height:90px;margin:6px 0 10px}
+  .cmp-bar-col{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;min-width:0}
+  .cmp-bar{width:70%;max-width:60px;border-radius:6px 6px 0 0;background:var(--brand)}
+  .cmp-bar.prev{background:var(--track)}
+  .cmp-bar-lbl{font-size:11px;color:var(--muted);margin-top:4px;white-space:nowrap}
+
   .progress.goal-bar > i{background:var(--warn)}
   .progress.goal-bar.ok > i{background:var(--ok)}
   .money-pos{color:var(--ok)}
@@ -381,6 +402,11 @@
         <div id="billList" class="list"></div>
       </div>
 
+      <div class="card" style="margin-top:14px">
+        <h3>Идёт вверх?</h3>
+        <div id="compareStats"></div>
+      </div>
+
       <div class="two" style="margin-top:14px">
         <div class="card">
           <h3>Расходы по дням месяца</h3>
@@ -564,11 +590,6 @@
           <label>Зарплата: по<input id="setSalaryDay" type="number" min="1" max="31" placeholder="конец окна"></label>
           <label>Норма часов в месяц<input id="setNormHours" type="number" min="0" step="1"></label>
           <label>Премия за норму, ₽<input id="setBonus" type="number" min="0" step="500"></label>
-          <label>Отложено на квартиру, ₽<input id="setRentReserve" type="number" min="0" step="100"></label>
-          <label>Сумма квартплаты, ₽<input id="setRentTarget" type="number" min="0" step="100"></label>
-          <label>Срок квартиры (день месяца)<input id="setRentDay" type="number" min="1" max="31"></label>
-          <label>Подушка: собрано, ₽<input id="setFundSaved" type="number" min="0" step="100"></label>
-          <label>Подушка: цель, ₽<input id="setFundTarget" type="number" min="0" step="100"></label>
           <label>Мечта: название<input id="setDreamName" placeholder="например, ноутбук"></label>
           <label>Мечта: стоимость, ₽<input id="setDreamCost" type="number" min="0" step="500"></label>
           <label>Мечта: накоплено, ₽<input id="setDreamSaved" type="number" min="0" step="100"></label>
@@ -657,7 +678,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 1.8. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 2.1. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -948,6 +969,15 @@
     if(!d.tasks) d.tasks=[]; if(!d.shifts) d.shifts=[]; if(!d.categories) d.categories=[];
     if(!Array.isArray(d.bills)) d.bills=[];
     if(!Array.isArray(d.billPayments)) d.billPayments=[];
+    if(!Array.isArray(d.goals)){
+      // миграция: старые «квартплата» и «подушка» становятся обычными целями
+      const goals=[];
+      const rt=Number(d.settings.rentTarget)||0, rr=Number(d.settings.rentReserve)||0;
+      if(rt>0 || rr>0) goals.push({ id:uid(), name:'Квартплата', saved:rr, target:rt, legacy:'rent' });
+      const ft=Number(d.settings.fundTarget)||0, fs=Number(d.settings.fundSaved)||0;
+      if(ft>0 || fs>0) goals.push({ id:uid(), name:'Подушка', saved:fs, target:ft, legacy:'fund' });
+      d.goals=goals;
+    }
     // миграция: добавляем категорию «Аванс», если её ещё нет
     if(!d.categories.some(c=>c.id==='cat_advance' || (c.kind==='income' && c.name==='Аванс'))){
       d.categories.push({ id:'cat_advance', name:'Аванс', kind:'income', budget:0 });
@@ -1023,12 +1053,11 @@
       accountId:acc.id, categoryId:bill.categoryId||null, note:bill.name, planned:false };
     state.transactions.push(tx);
     state.billPayments.push({ id:uid(), billId:bill.id, month:m, txId:tx.id });
-    // если это квартплата (совпадает по сумме с «Сумма квартплаты») — деньги ушли,
-    // отложенное на квартиру обнуляем, чтобы «Свободно до прихода» считалось верно
-    const rentTarget = Number(state.settings.rentTarget)||0;
-    if(rentTarget>0 && Math.abs((Number(bill.amount)||0) - rentTarget) < 0.01){
-      state.settings.rentReserve = 0;
-    }
+    // если есть цель с тем же названием, что платёж (например, «Квартплата») —
+    // деньги ушли, отложенное по ней обнуляем, чтобы «Свободно до прихода» считалось верно
+    ensureGoals();
+    const goal = state.goals.find(g=>(g.name||'').trim().toLowerCase()===(bill.name||'').trim().toLowerCase());
+    if(goal){ goal.saved = 0; }
     commit(); notify('Оплачено: '+bill.name);
   }
   function getItem(key){ try{ return localStorage.getItem(key); }catch(e){ storageOK=false; return null; } }
@@ -1149,18 +1178,8 @@
     const nextShift=upcomingShifts[0];
 
     // ---- финансы: отложенное и свободное до зарплаты ----
-    const rentReserve = Number(state.settings.rentReserve)||0;
-    const rentDay = Math.min(31, Math.max(1, Number(state.settings.rentDay)||10));
-    // сколько дней осталось до срока квартплаты в этом месяце (если уже прошло — до следующего)
-    const now = new Date();
-    const lastDayOfMonth = new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
-    const rentThisMonth = new Date(now.getFullYear(), now.getMonth(), Math.min(rentDay, lastDayOfMonth));
-    const rentDeadline = localISO(rentThisMonth) >= todayISO()
-      ? rentThisMonth
-      : new Date(now.getFullYear(), now.getMonth()+1, Math.min(rentDay, new Date(now.getFullYear(), now.getMonth()+2, 0).getDate()));
-    const daysToRent = daysBetween(todayISO(), localISO(rentDeadline));
-    const rentDone = rentReserve > 0 && daysToRent === 0;
-    // свободные деньги = баланс счётов минус отложенное на квартиру
+    const rentReserve = totalSavedGoals();
+    // свободные деньги = баланс счётов минус отложенное в цели
     const freeUntilSalary = spend - rentReserve;
 
     // ---- прогноз: хватит ли денег до прихода при текущем темпе трат ----
@@ -1194,14 +1213,11 @@
     } else {
       forecastText = `впритык · не хватит ${money(Math.abs(forecast.diff))}`;
     }
-    const rentGoalHint = rentDone
-      ? 'срок сегодня — сумма готова'
-      : `до ${fmtDate(localISO(rentDeadline))} (${daysToRent} дн.)`;
 
     $('kpis').innerHTML = [
       kpi('Свободно до прихода', money(freeUntilSalary), forecastText),
       kpi('В день до прихода', money(safeDaily), `${nextIncome.kind.toLowerCase()} ${fmtDate(nextIncome.date)} · ${days} дн.`),
-      kpi('Отложено на квартиру', money(rentReserve), rentGoalHint)
+      kpi('Отложено в цели', money(rentReserve), 'эти деньги не считаются свободными')
     ].join('');
 
     // ---- деньги по счетам: главное — основная карта, остальное отдельно ----
@@ -1236,6 +1252,7 @@
         <div class="muted small">${todaySpent>state.settings.dailyLimit ? 'лимит превышен на ' + money(todaySpent-state.settings.dailyLimit) : 'до лимита осталось ' + money(Math.max(0, state.settings.dailyLimit-todaySpent))}</div>`;
     }
     renderFinanceCharts();
+    renderCompareStats();
 
     $('todayTasks').innerHTML = tasksToday.length ? tasksToday.slice().sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')).map(t=>`
       <div class="item ${t.done?'done':''}">
@@ -1255,6 +1272,76 @@
       <span class="chip ${t.kind==='expense'?'warn':'ok'}">${t.kind==='expense'?'−':'+'}${money(t.amount)}</span></div>`).join('') || '<div class="empty">Плановых операций нет.</div>';
   }
   function kpi(label,value,hint){ return `<div class="card kpi"><div class="label">${esc(label)}</div><div class="value">${esc(value)}</div><div class="hint">${esc(hint||'')}</div></div>`; }
+
+  // ---------- сравнение с прошлым месяцем ----------
+  function monthStats(m){
+    const txs = state.transactions.filter(t=>!t.planned && (t.date||'').slice(0,7)===m);
+    const income = txs.filter(t=>t.kind==='income').reduce((s,t)=>s+Number(t.amount||0),0);
+    const expense = txs.filter(t=>t.kind==='expense').reduce((s,t)=>s+Number(t.amount||0),0);
+    const shifts = state.shifts.filter(s=>(s.date||'').slice(0,7)===m);
+    const hours = shifts.reduce((s,x)=>s+shiftHours(x),0);
+    const pay = shifts.reduce((s,x)=>s+shiftHours(x)*(Number(x.rate)||0),0);
+    const tasks = state.tasks.filter(t=>(t.date||'').slice(0,7)===m);
+    const tasksDone = tasks.filter(t=>t.done).length;
+    return { income, expense, shifts:shifts.length, hours, pay, tasks: tasks.length, tasksDone };
+  }
+  function prevMonthOf(m){
+    const y=Number(m.slice(0,4)), mo=Number(m.slice(5,7))-1;
+    const d=new Date(y, mo-1, 1);
+    return String(d.getFullYear())+'-'+String(d.getMonth()+1).padStart(2,'0');
+  }
+  function deltaChip(cur, prev, goodUp){
+    if(!prev && !cur) return '<span class="cmp-delta same">—</span>';
+    if(!prev) return `<span class="cmp-delta same">новое</span>`;
+    const diff = cur - prev;
+    if(Math.abs(diff) < 0.01) return '<span class="cmp-delta same">=</span>';
+    const pct = Math.round(Math.abs(diff)/Math.abs(prev)*100);
+    const up = diff > 0;
+    const good = goodUp ? up : !up;
+    return `<span class="cmp-delta ${good?'up':'down'}">${up?'▲':'▼'} ${pct}%</span>`;
+  }
+  function compareRow(label, cur, prev, isMoney, goodUp){
+    const fmt = v => isMoney ? money(v) : (Math.round(v*10)/10).toString();
+    return `<div class="cmp-row">
+      <div><div class="cmp-label">${esc(label)}</div>
+        <div class="cmp-value">${fmt(cur)}</div></div>
+      <div style="text-align:right">
+        <div class="cmp-label">прошлый: ${fmt(prev)}</div>
+        ${deltaChip(cur, prev, goodUp)}
+      </div>
+    </div>`;
+  }
+  function renderCompareStats(){
+    const box=$('compareStats'); if(!box) return;
+    const cur = monthISO();
+    const prev = prevMonthOf(cur);
+    const a = monthStats(cur), b = monthStats(prev);
+    // доход — чем больше, тем лучше; расходы — чем меньше, тем лучше; часы — вверх
+    box.innerHTML = `
+      <div class="cmp-bars">
+        <div class="cmp-bar-col">
+          <div class="cmp-bar prev" style="height:${Math.max(4, Math.round(b.expense/Math.max(1,b.expense,a.expense)*100))}%"></div>
+          <div class="cmp-bar-lbl">${monthName(prev).split(' ')[0]}</div>
+        </div>
+        <div class="cmp-bar-col">
+          <div class="cmp-bar" style="height:${Math.max(4, Math.round(a.expense/Math.max(1,b.expense,a.expense)*100))}%"></div>
+          <div class="cmp-bar-lbl">${monthName(cur).split(' ')[0]} (расходы)</div>
+        </div>
+        <div class="cmp-bar-col">
+          <div class="cmp-bar prev" style="height:${Math.max(4, Math.round(b.pay/Math.max(1,b.pay,a.pay)*100))}%"></div>
+          <div class="cmp-bar-lbl">${monthName(prev).split(' ')[0]}</div>
+        </div>
+        <div class="cmp-bar-col">
+          <div class="cmp-bar" style="height:${Math.max(4, Math.round(a.pay/Math.max(1,b.pay,a.pay)*100))}%"></div>
+          <div class="cmp-bar-lbl">${monthName(cur).split(' ')[0]} (доход)</div>
+        </div>
+      </div>
+      ${compareRow('Доход от смен', a.pay, b.pay, true, true)}
+      ${compareRow('Часов отработано', a.hours, b.hours, false, true)}
+      ${compareRow('Расходы', a.expense, b.expense, true, false)}
+      ${compareRow('Смен', a.shifts, b.shifts, false, true)}
+    `;
+  }
 
   // ---------- графики на главной ----------
   function renderFinanceCharts(){
@@ -1308,7 +1395,7 @@
         <span class="muted small">${money(sum)} · ${pct}%</span></div>
         <div class="progress"><i style="width:${pct}%"></i></div></div>`;
     }).join('') : '<div class="empty">В этом месяце расходов ещё нет.</div>';
-    renderRentGoal();
+    renderGoals();
 
     renderBills();
   }
@@ -1337,55 +1424,104 @@
     }).join('');
   }
 
-  // ---------- накопления: квартплата + подушка в одном блоке ----------
-  function renderRentGoal(){
+  // ---------- накопления: список целей, добавляешь свои ----------
+  // Старые данные (rent*/fund*) при первом запуске становятся обычными целями в state.goals.
+  function ensureGoals(){
+    if(!Array.isArray(state.goals)){
+      const goals = [];
+      const rt = Number(state.settings.rentTarget)||0, rr = Number(state.settings.rentReserve)||0;
+      if(rt>0 || rr>0) goals.push({ id:uid(), name:'Квартплата', saved:rr, target:rt, legacy:'rent' });
+      const ft = Number(state.settings.fundTarget)||0, fs = Number(state.settings.fundSaved)||0;
+      if(ft>0 || fs>0) goals.push({ id:uid(), name:'Подушка', saved:fs, target:ft, legacy:'fund' });
+      state.goals = goals;
+    }
+    return state.goals;
+  }
+  function totalSavedGoals(){
+    return ensureGoals().reduce((s,g)=>s+(Number(g.saved)||0),0);
+  }
+  // несколько месяцев вперёд для чтения даты
+  function addMonths(isoDate, n){
+    const d=new Date(isoDate+'T00:00:00');
+    d.setMonth(d.getMonth()+n);
+    return localISO(d);
+  }
+  // План откладывания по цели: сколько вкладывать в день/месяц, чтобы успеть к сроку.
+  function goalPlan(g){
+    const saved=Number(g.saved)||0, target=Number(g.target)||0;
+    const left=target-saved;
+    if(target<=0 || left<=0) return null;
+    const deadline=g.deadline||'';
+    const today=todayISO();
+    let daysLeft=0;
+    if(deadline){
+      daysLeft=daysBetween(today, deadline);
+      if(deadline < today || daysLeft<=0) return { expired:true, perDay:0, perMonth:0 };
+    } else {
+      const months=Math.max(1, Number(g.months)||0);
+      if(months>0) daysLeft=daysBetween(today, addMonths(today, months));
+    }
+    if(daysLeft<=0) return null;
+    const perDay = Math.ceil(left/daysLeft);
+    const perMonth = Math.ceil(left/daysLeft*30);
+    return { perDay, perMonth, daysLeft };
+  }
+  function renderGoals(){
     const box=$('rentGoal'); if(!box) return;
-    const rentTarget = Number(state.settings.rentTarget)||0;
-    const rentSaved = Number(state.settings.rentReserve)||0;
-    const fundTarget = Number(state.settings.fundTarget)||5000;
-    const fundSaved = Number(state.settings.fundSaved)||0;
-
-    const rentGoal = rentTarget>0 ? rentTarget : rentSaved;
-    const rentFull = rentSaved >= rentGoal && rentGoal>0;
-    const rentPct = rentGoal>0 ? Math.min(100, Math.round(rentSaved/rentGoal*100)) : 0;
-    const fundFull = fundSaved >= fundTarget;
-    const fundPct = fundTarget>0 ? Math.min(100, Math.round(fundSaved/fundTarget*100)) : 0;
-
-    box.innerHTML = `
-      <h3 style="margin:0 0 10px">Накопления</h3>
-      <div class="savings-row">
+    const goals = ensureGoals();
+    const list = goals.map(g=>{
+      const saved=Number(g.saved)||0, target=Number(g.target)||0;
+      const pct = target>0 ? Math.min(100, Math.round(saved/target*100)) : 0;
+      const full = target>0 && saved>=target;
+      const plan = goalPlan(g);
+      const planLine = plan && plan.expired
+        ? `<div class="goal-plan bad">Срок прошёл — поправь дату или сумму</div>`
+        : plan
+          ? `<div class="goal-plan">Вкладывай <b>${money(plan.perDay)}</b> в день <span class="muted small">(~${money(plan.perMonth)}/мес) · осталось ${plan.daysLeft} дн.</span></div>`
+          : '';
+      const deadlineLine = g.deadline
+        ? `<span class="muted small">к ${fmtDate(g.deadline)}</span>`
+        : (g.months ? `<span class="muted small">за ${g.months} мес.</span>` : '');
+      return `<div class="savings-row goal-item" data-goal="${g.id}">
         <div class="row spread" style="align-items:baseline">
-          <b>Квартплата</b>
-          <span class="goal-mid ${rentFull?'ok':''}">${money(rentSaved)} <span class="muted">из ${money(rentGoal)}</span></span>
+          <b>${esc(g.name||'Цель')} ${deadlineLine}</b>
+          <span class="goal-mid ${full?'ok':''}">${money(saved)} <span class="muted">${target>0?'из '+money(target):'накоплено'}</span></span>
         </div>
-        <div class="progress goal-bar ${rentFull?'ok':''}" style="height:12px;margin-top:6px"><i style="width:${rentPct}%"></i></div>
+        ${target>0?`<div class="progress goal-bar ${full?'ok':''}" style="height:12px;margin-top:6px"><i style="width:${pct}%"></i></div>`:''}
         <div class="row spread" style="margin-top:6px">
-          <span class="muted small">${rentGoal<=0 && rentSaved<=0 ? 'Укажите сумму в Настройках' : (rentFull ? 'Собрано полностью' : 'осталось ' + money(Math.max(0, rentGoal-rentSaved)))}</span>
-          <button class="btn ghost small" id="rentEdit" type="button">Изменить</button>
-        </div>
-      </div>
-      <div class="savings-row" style="margin-top:14px;padding-top:14px;border-top:1px solid var(--line)">
-        <div class="row spread" style="align-items:baseline">
-          <b>Подушка</b>
-          <span class="goal-mid ${fundFull?'ok':''}">${money(fundSaved)} <span class="muted">из ${money(fundTarget)}</span></span>
-        </div>
-        <div class="progress goal-bar ${fundFull?'ok':''}" style="height:12px;margin-top:6px"><i style="width:${fundPct}%"></i></div>
-        <div class="row spread" style="margin-top:6px">
-          <span class="muted small">${fundFull ? 'Набрано' : 'осталось ' + money(Math.max(0, fundTarget-fundSaved))}</span>
+          <span class="muted small">${target<=0 ? 'без цели — просто откладываешь' : (full ? 'Собрано полностью' : 'осталось ' + money(Math.max(0, target-saved)))}</span>
           <span class="row" style="gap:6px">
-            <button class="btn primary small" data-fund-add="500" type="button">+500 ₽</button>
-            <button class="btn primary small" data-fund-add="1000" type="button">+1000 ₽</button>
-            <button class="btn ghost small" data-fund-add="custom" type="button">Ещё</button>
+            <button class="btn primary small" data-goal-add="${g.id}" type="button">+ добавить</button>
+            <button class="btn ghost small" data-goal-edit="${g.id}" type="button">Изменить</button>
+            <button class="btn danger small" data-goal-del="${g.id}" type="button" title="Удалить цель">×</button>
           </span>
         </div>
+        ${planLine}
       </div>`;
-    const btn=$('rentEdit');
-    if(btn) btn.addEventListener('click', async()=>{
-      const raw = await askPrompt('Сколько уже отложено на квартиру, ₽', String(rentSaved), 'Квартплата');
-      if(raw===null) return;
-      state.settings.rentReserve = Number(raw)||0;
-      clearDraft($('settingsForm')); commit(); notify('Обновлено');
-    });
+    }).join('');
+    box.innerHTML = `
+      <div class="row spread" style="margin-bottom:10px">
+        <h3 style="margin:0">Накопления</h3>
+        <button class="btn primary small" id="addGoal" type="button">+ цель</button>
+      </div>
+      ${list || '<div class="empty">Пока нет накоплений. Нажми «+ цель» — придумай название и сумму.</div>'}`;
+    $('addGoal').addEventListener('click', addGoal);
+  }
+  async function addGoal(){
+    const name = await askPrompt('На что копишь? (например: Отпуск, Телефон, Ремонт)','','Новая цель');
+    if(!name || !name.trim()) return;
+    const targetRaw = await askPrompt('Сколько нужно всего, ₽ (0 — просто копилка без цели)', '0', 'Сумма цели');
+    if(targetRaw===null) return;
+    const savedRaw = await askPrompt('Сколько уже отложено, ₽', '0', 'Уже есть');
+    if(savedRaw===null) return;
+    const deadlineRaw = await askPrompt('К какому числу накопить? (формат ГГГГ-ММ-ДД, можно пусто — тогда за сколько месяцев ниже)', '', 'Срок (необязательно)');
+    if(deadlineRaw===null) return;
+    const monthsRaw = await askPrompt('Или за сколько месяцев накопить? (если срок не указан)', '6', 'Срок в месяцах');
+    if(monthsRaw===null) return;
+    ensureGoals();
+    state.goals.push({ id:uid(), name:name.trim(), target:Math.max(0,Number(targetRaw)||0), saved:Math.max(0,Number(savedRaw)||0),
+      deadline:(deadlineRaw||'').trim(), months:Math.max(1,Number(monthsRaw)||0) });
+    commit(); notify('Цель добавлена: ' + name.trim());
   }
 
   // ---------- деньги ----------
@@ -1858,11 +1994,6 @@
     $('setSalaryDay').value=state.settings.salaryTo||state.settings.salaryDay||25;
     $('setNormHours').value=state.settings.normHours||183;
     $('setBonus').value=state.settings.bonus||10000;
-    $('setRentReserve').value=state.settings.rentReserve||0;
-    $('setRentTarget').value=state.settings.rentTarget||0;
-    $('setRentDay').value=state.settings.rentDay||10;
-    $('setFundSaved').value=state.settings.fundSaved||0;
-    $('setFundTarget').value=state.settings.fundTarget||5000;
     $('setDreamName').value=state.settings.dreamName||'';
     $('setDreamCost').value=state.settings.dreamCost||0;
     $('setDreamSaved').value=state.settings.dreamSaved||0;
@@ -1996,7 +2127,7 @@
     const c = readCalcInputs();
     const nextIncome = nextIncomeWindow();
     const days = nextIncome.days;
-    const free = spendableBalance() - (Number(state.settings.rentReserve)||0);
+    const free = spendableBalance() - totalSavedGoals();
     // сколько нужно откладывать в месяц, чтобы накопить на мечту за N месяцев
     const needPerMonth = c.cost>0 ? Math.max(0, c.cost-c.saved)/c.months : 0;
     const leftAfterSaving = free - needPerMonth;
@@ -2117,11 +2248,6 @@
     state.settings.salaryDay = salTo;
     state.settings.normHours   = Number($('setNormHours').value)||0;
     state.settings.bonus       = Number($('setBonus').value)||0;
-    state.settings.rentReserve=Number($('setRentReserve').value)||0;
-    state.settings.rentTarget=Number($('setRentTarget').value)||0;
-    state.settings.rentDay=Math.min(31,Math.max(1,Number($('setRentDay').value)||10));
-    state.settings.fundSaved=Number($('setFundSaved').value)||0;
-    state.settings.fundTarget=Number($('setFundTarget').value)||5000;
     state.settings.dreamName=$('setDreamName').value.trim();
     state.settings.dreamCost=Number($('setDreamCost').value)||0;
     state.settings.dreamSaved=Number($('setDreamSaved').value)||0;
@@ -2193,16 +2319,47 @@
     if(makePrimary){ state.accounts.forEach(a=>{ a.primary = (a.id===makePrimary); }); commit(); notify('Основной счёт изменён'); }
     if(delCat){ if(await askConfirm('Удалить категорию?')){ state.categories=state.categories.filter(c=>c.id!==delCat); commit(); notify('Категория удалена'); } }
     if(delBill){ if(await askConfirm('Удалить этот обязательный платёж?')){ state.bills=state.bills.filter(b=>b.id!==delBill); commit(); notify('Платёж удалён'); } }
-    const fundAdd=e.target.closest('[data-fund-add]')?.dataset.fundAdd;
-    if(fundAdd){
-      let delta=0;
-      if(fundAdd==='custom'){
-        const raw=await askPrompt('Сколько положить в подушку, ₽','500','Пополнить подушку');
-        if(raw===null) return; delta=Number(raw)||0;
-      } else delta=Number(fundAdd)||0;
-      if(!(delta>0)) return notify('Сумма должна быть больше нуля');
-      state.settings.fundSaved = (Number(state.settings.fundSaved)||0) + delta;
-      commit(); notify('В подушке ' + money(state.settings.fundSaved));
+    const goalAdd=e.target.closest('[data-goal-add]')?.dataset.goalAdd;
+    if(goalAdd){
+      ensureGoals();
+      const g=state.goals.find(x=>x.id===goalAdd);
+      if(g){
+        const raw=await askPrompt('Сколько положить в «'+g.name+'», ₽','500','Пополнить');
+        if(raw===null) return;
+        const delta=Number(raw)||0;
+        if(!(delta>0)) return notify('Сумма должна быть больше нуля');
+        g.saved = (Number(g.saved)||0) + delta;
+        commit(); notify(g.name + ': ' + money(g.saved));
+      }
+    }
+    const goalEdit=e.target.closest('[data-goal-edit]')?.dataset.goalEdit;
+    if(goalEdit){
+      ensureGoals();
+      const g=state.goals.find(x=>x.id===goalEdit);
+      if(g){
+        const name=await askPrompt('Название цели', g.name||'', 'Изменить цель');
+        if(name===null) return;
+        const targetRaw=await askPrompt('Сколько нужно всего, ₽ (0 — без цели)', String(g.target||0), 'Сумма цели');
+        if(targetRaw===null) return;
+        const savedRaw=await askPrompt('Сколько уже отложено, ₽', String(g.saved||0), 'Уже есть');
+        if(savedRaw===null) return;
+        const deadlineRaw=await askPrompt('К какому числу накопить? (ГГГГ-ММ-ДД, пусто — без срока)', g.deadline||'', 'Срок');
+        if(deadlineRaw===null) return;
+        const monthsRaw=await askPrompt('Или за сколько месяцев? (если дата пуста)', String(g.months||6), 'Срок в месяцах');
+        if(monthsRaw===null) return;
+        g.name=name.trim()||g.name; g.target=Math.max(0,Number(targetRaw)||0); g.saved=Math.max(0,Number(savedRaw)||0);
+        g.deadline=(deadlineRaw||'').trim(); g.months=Math.max(1,Number(monthsRaw)||0);
+        commit(); notify('Цель обновлена');
+      }
+    }
+    const goalDel=e.target.closest('[data-goal-del]')?.dataset.goalDel;
+    if(goalDel){
+      ensureGoals();
+      const g=state.goals.find(x=>x.id===goalDel);
+      if(g && await askConfirm('Удалить накопление «'+g.name+'»?', 'Удалить цель')){
+        state.goals = state.goals.filter(x=>x.id!==goalDel);
+        commit(); notify('Цель удалена');
+      }
     }
     if(payBill){
       const bill=state.bills.find(b=>b.id===payBill);
@@ -2328,8 +2485,7 @@
     shiftDate:'date', shiftStart:'start', shiftEnd:'end', shiftRate:'rate', shiftNote:'note',
     setName:'name', setDailyLimit:'dailyLimit', setAdvanceTo:'advanceTo',
     setSalaryDay:'salaryDay', setNormHours:'normHours', setBonus:'bonus',
-    setRentReserve:'rentReserve', setRentTarget:'rentTarget', setRentDay:'rentDay',
-    setFundSaved:'fundSaved', setFundTarget:'fundTarget' };
+    setDreamName:'dreamName', setDreamCost:'dreamCost', setDreamSaved:'dreamSaved', setDreamMonths:'dreamMonths' };
   Object.entries(NAMES).forEach(([id,name])=>{ const el=$(id); if(el && !el.name) el.name=name; });
   initDrafts();
   DRAFT_FORMS.forEach(id=>{ const f=$(id); if(f) restoreDraft(f); });
