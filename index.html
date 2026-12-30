@@ -159,6 +159,14 @@
   input:focus,select:focus,textarea:focus{outline:2px solid var(--focus);border-color:var(--brand)}
   label{display:grid;gap:6px;font-size:13px;color:var(--muted)}
   .form-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:12px;align-items:end}
+  /* группы полей в настройках — меньше визуального шума */
+  .set-group{padding:0 0 16px;margin:0 0 16px;border-bottom:1px solid var(--line)}
+  .set-group:last-of-type{border-bottom:0;margin-bottom:0;padding-bottom:0}
+  .set-group-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin-bottom:10px}
+  .set-actions{display:flex;justify-content:flex-end;margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+  /* «настрой дня» — мягкая плашка на главной */
+  .mood-card{background:var(--ok-soft);border-color:transparent;box-shadow:none}
+  .mood-text{font-size:14px;color:var(--ok);font-weight:600;line-height:1.4}
   .table{width:100%;border-collapse:collapse;font-size:14px}
   .table th,.table td{border-bottom:1px solid var(--line);padding:10px 8px;text-align:left;vertical-align:top}
   .table th{color:var(--muted);font-weight:650;font-size:12px;text-transform:uppercase;letter-spacing:.03em}
@@ -385,22 +393,23 @@
   .board-tabs button.active{background:var(--brand);border-color:var(--brand);color:#fff}
   .board-cnt{background:var(--chip-bg);border-radius:999px;font-size:11px;padding:1px 7px;font-weight:700}
   .board-tabs button.active .board-cnt{background:rgba(255,255,255,.25);color:#fff}
-  .board-list{display:grid;gap:12px}
-  .bcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+  .board-list{display:grid;gap:14px;grid-template-columns:1fr}
+  @media(min-width:760px){ .board-list{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start} }
+  .bcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel);display:flex;flex-direction:column;min-width:0}
   .bcard.done{opacity:.72}
   .bcard-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-  .bcard-title{font-weight:800;font-size:16px}
+  .bcard-title{font-weight:800;font-size:16px;overflow-wrap:anywhere}
   .bcard-prog{display:flex;align-items:center;gap:10px;margin-top:10px}
   .bcard-prog .progress{flex:1;margin:0}
   .bcard-prog .cnt{color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
   .bsub{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
   .bsub:last-child{border-bottom:0}
-  .bsub input{margin-top:3px}
-  .bsub .txt{flex:1;min-width:0}
+  .bsub input{margin-top:3px;flex:0 0 auto}
+  .bsub .txt{flex:1;min-width:0;overflow-wrap:anywhere}
   .bsub.done .txt{text-decoration:line-through;color:var(--muted)}
   .bcard-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
   .bsub-add{display:flex;gap:6px;margin-top:8px}
-  .bsub-add input{padding:8px 10px;font-size:14px}
+  .bsub-add input{padding:7px 10px;font-size:13px;min-width:0}
   .bsub-add button{flex:0 0 auto}
 
   /* ---------- смены за месяц: карточки-строки ---------- */
@@ -488,6 +497,8 @@
 
       <div class="grid cards" id="kpis"></div>
 
+      <div class="card mood-card" style="margin-top:14px" id="moodNote"></div>
+
       <div class="card" style="margin-top:14px" id="todayProgress"></div>
 
       <div class="card" style="margin-top:14px" id="rentGoal"></div>
@@ -574,7 +585,7 @@
         </form>
       </div>
 
-      <div class="two" style="margin-top:14px">
+      <div style="display:grid;gap:14px;margin-top:14px">
         <div class="card">
           <button class="list-toggle" id="txToggle" type="button" aria-expanded="false" aria-controls="txBody">
             <span class="lt-title">Операции за месяц <span class="chip" id="txCount">0</span></span>
@@ -683,7 +694,7 @@
 
       <div class="card" style="margin-top:14px">
         <button class="list-toggle" id="calcToggle" type="button" aria-expanded="false" aria-controls="calcBody">
-          <span class="lt-title">Калькулятор: сколько тратить в день</span>
+          <span class="lt-title">Калькулятор дня</span>
           <span class="lt-arrow" aria-hidden="true">▾</span>
         </button>
         <div class="lt-body" id="calcBody" hidden>
@@ -704,56 +715,80 @@
           <span class="lt-arrow" aria-hidden="true">▾</span>
         </button>
         <div class="lt-body" id="generalBody" hidden>
-        <form id="settingsForm" class="form-grid">
-          <label>Ваше имя<input id="setName"></label>
-          <label>Лимит на день, ₽<input id="setDailyLimit" type="number" min="0" step="50"></label>
-          <label>Аванс: день (за прошлый месяц)<input id="setAdvanceTo" type="number" min="1" max="31"></label>
-          <label>Зарплата: с<input id="setSalaryFrom" type="number" min="1" max="31"></label>
-          <label>Зарплата: по<input id="setSalaryDay" type="number" min="1" max="31" placeholder="конец окна"></label>
-          <label>Норма часов в месяц<input id="setNormHours" type="number" min="0" step="1"></label>
-          <label>Премия за норму, ₽<input id="setBonus" type="number" min="0" step="500"></label>
-          <label>Мечта: название<input id="setDreamName" placeholder="например, ноутбук"></label>
-          <label>Мечта: стоимость, ₽<input id="setDreamCost" type="number" min="0" step="500"></label>
-          <label>Мечта: накоплено, ₽<input id="setDreamSaved" type="number" min="0" step="100"></label>
-          <label>Мечта: срок, месяцев<input id="setDreamMonths" type="number" min="1" max="120"></label>
-          <label>Тема
-            <select id="setTheme">
-              <option value="auto">как в системе</option>
-              <option value="light">светлая</option>
-              <option value="dark">тёмная</option>
-            </select>
-          </label>
-          <label>Вид
-            <select id="setSkin">
-              <option value="classic">классический</option>
-              <option value="scandi">сканди</option>
-            </select>
-          </label>
-          <button class="btn primary" type="submit">Сохранить</button>
+          <form id="settingsForm">
+          <div class="set-group">
+            <div class="set-group-title">Имя</div>
+            <div class="form-grid">
+              <label>Ваше имя<input id="setName"></label>
+            </div>
+          </div>
+          <div class="set-group">
+            <div class="set-group-title">Работа и доход</div>
+            <div class="form-grid">
+              <label>Аванс: день месяца<input id="setAdvanceTo" type="number" min="1" max="31"></label>
+              <label>Зарплата: с<input id="setSalaryFrom" type="number" min="1" max="31"></label>
+              <label>Зарплата: по<input id="setSalaryDay" type="number" min="1" max="31"></label>
+              <label>Норма часов в месяц<input id="setNormHours" type="number" min="0" step="1"></label>
+              <label>Премия за норму, ₽<input id="setBonus" type="number" min="0" step="500"></label>
+            </div>
+          </div>
+          <div class="set-group">
+            <div class="set-group-title">Деньги</div>
+            <div class="form-grid">
+              <label>Лимит на день, ₽<input id="setDailyLimit" type="number" min="0" step="50"></label>
+            </div>
+          </div>
+          <div class="set-group">
+            <div class="set-group-title">Мечта</div>
+            <div class="form-grid">
+              <label>Название<input id="setDreamName" placeholder="например, ноутбук"></label>
+              <label>Стоимость, ₽<input id="setDreamCost" type="number" min="0" step="500"></label>
+              <label>Уже накоплено, ₽<input id="setDreamSaved" type="number" min="0" step="100"></label>
+              <label>Срок, месяцев<input id="setDreamMonths" type="number" min="1" max="120"></label>
+            </div>
+          </div>
+          <div class="set-group">
+            <div class="set-group-title">Оформление</div>
+            <div class="form-grid">
+              <label>Тема
+                <select id="setTheme">
+                  <option value="auto">как в системе</option>
+                  <option value="light">светлая</option>
+                  <option value="dark">тёмная</option>
+                </select>
+              </label>
+              <label>Вид
+                <select id="setSkin">
+                  <option value="classic">классический</option>
+                  <option value="scandi">сканди</option>
+                </select>
+              </label>
+            </div>
+          </div>
+          <div class="set-actions"><button class="btn primary" type="submit">Сохранить</button></div>
         </form>
         </div>
       </div>
 
-      <div class="two" style="margin-top:14px">
-        <div class="card">
-          <button class="list-toggle" id="accountsToggle" type="button" aria-expanded="false" aria-controls="accountsBody">
-            <span class="lt-title">Счета</span>
-            <span class="lt-arrow" aria-hidden="true">▾</span>
-          </button>
-          <div class="lt-body" id="accountsBody" hidden>
-            <div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="addAccount">+ счёт</button></div>
-            <div id="accountList" class="list"></div>
-          </div>
+      <div class="card" style="margin-top:14px">
+        <button class="list-toggle" id="accountsToggle" type="button" aria-expanded="false" aria-controls="accountsBody">
+          <span class="lt-title">Счета</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="lt-body" id="accountsBody" hidden>
+          <div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="addAccount">+ счёт</button></div>
+          <div id="accountList" class="list"></div>
         </div>
-        <div class="card">
-          <button class="list-toggle" id="categoriesToggle" type="button" aria-expanded="false" aria-controls="categoriesBody">
-            <span class="lt-title">Категории и лимиты</span>
-            <span class="lt-arrow" aria-hidden="true">▾</span>
-          </button>
-          <div class="lt-body" id="categoriesBody" hidden>
-            <div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="addCategory">+ категория</button></div>
-            <div id="categoryList" class="list"></div>
-          </div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <button class="list-toggle" id="categoriesToggle" type="button" aria-expanded="false" aria-controls="categoriesBody">
+          <span class="lt-title">Категории и лимиты</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="lt-body" id="categoriesBody" hidden>
+          <div class="row" style="margin-bottom:8px"><button class="btn ghost small" id="addCategory">+ категория</button></div>
+          <div id="categoryList" class="list"></div>
         </div>
       </div>
 
@@ -806,7 +841,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 2.7. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 2.11. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -953,7 +988,7 @@
     state.transactions.push(t);
     commit();
     $('modalRoot').innerHTML = '';
-    notify('Расход ' + money(amount) + ' сохранён');
+    notify('Записал ' + money(amount) + ' — всё под контролем');
   }
 
   // ---------- модальные окна (одно окно за раз) ----------
@@ -1147,9 +1182,9 @@
     const today = todayISO();
     const lastDay = new Date(Number(m.slice(0,4)), Number(m.slice(5,7)), 0).getDate();
     const due = localISO(new Date(Number(m.slice(0,4)), Number(m.slice(5,7))-1, Math.min(Number(bill.dueDay)||1, lastDay)));
-    if(due < today) return { kind:'overdue', text:'Просрочено', due };
+    if(due < today) return { kind:'overdue', text:'можно оплатить', due };
     const d = daysBetween(today, due);
-    return { kind: d<=3 ? 'soon' : 'wait', text: d===0 ? 'Срок сегодня' : `Осталось ${d} дн.`, due };
+    return { kind: d<=3 ? 'soon' : 'wait', text: d===0 ? 'сегодня' : `через ${d} дн.`, due };
   }
   function nextMonth(m){
     const y = Number(m.slice(0,4)), mo = Number(m.slice(5,7))-1;
@@ -1341,14 +1376,14 @@
 
     let forecastText;
     if(!forecast.known){
-      forecastText = 'без отложенного · мало данных для прогноза';
+      forecastText = 'мало данных — скоро появятся';
     } else if(forecast.diff >= 0){
-      forecastText = `хватает с запасом ${money(forecast.diff)}`;
+      forecastText = `идёт хорошо · запас ${money(forecast.diff)}`;
     } else if(forecast.daysToRunOut < days){
       const runOutDate = new Date(new Date(todayISO()+'T00:00:00')); runOutDate.setDate(runOutDate.getDate()+forecast.daysToRunOut);
-      forecastText = `не хватит: деньги до ${fmtDate(localISO(runOutDate))}`;
+      forecastText = `если так дальше — хватит примерно до ${fmtDate(localISO(runOutDate))}`;
     } else {
-      forecastText = `впритык · не хватит ${money(Math.abs(forecast.diff))}`;
+      forecastText = `почти впритык, можно чуть помедленнее`;
     }
 
     $('kpis').innerHTML = [
@@ -1379,16 +1414,21 @@
         <div class="acc-total muted small">Всего на счетах: <b>${money(spend)}</b></div>`;
     }
 
-    // строка прогресса: сколько потрачено сегодня от лимита
+    // строка прогресса: сколько потрачено сегодня от лимита — мягкий тон
     const pctToday = state.settings.dailyLimit>0 ? Math.min(100, Math.round(todaySpent/state.settings.dailyLimit*100)) : 0;
     const todayBar = $('todayProgress');
     if(todayBar){
-      const cls = pctToday>=100 ? 'bad' : pctToday>=80 ? 'warn' : '';
+      const over = state.settings.dailyLimit>0 && todaySpent>state.settings.dailyLimit;
+      const cls = over ? 'warn' : pctToday>=80 ? 'warn' : '';
+      const hint = over
+        ? `сегодня чуть больше обычного · это ок, завтра спокойнее`
+        : (todaySpent>0 ? `спокойно тратишь · до лимита ${money(Math.max(0, state.settings.dailyLimit-todaySpent))}` : 'выходит спокойный день');
       todayBar.innerHTML = `<div class="row spread"><b>Траты сегодня</b><span class="muted small">${money(todaySpent)} / ${money(state.settings.dailyLimit)}</span></div>
         <div class="progress ${cls}"><i style="width:${pctToday}%"></i></div>
-        <div class="muted small">${todaySpent>state.settings.dailyLimit ? 'лимит превышен на ' + money(todaySpent-state.settings.dailyLimit) : 'до лимита осталось ' + money(Math.max(0, state.settings.dailyLimit-todaySpent))}</div>`;
+        <div class="muted small">${hint}</div>`;
     }
     renderFinanceCharts();
+    renderMoodNote(todaySpent, today);
     renderCompareStats();
 
     $('todayTasks').innerHTML = tasksToday.length ? tasksToday.slice().sort((a,b)=>(a.time||'99').localeCompare(b.time||'99')).map(t=>`
@@ -1448,6 +1488,25 @@
       </div>
     </div>`;
   }
+  // ---------- «настрой» дня: поддерживающее сообщение, не запугивающее ----------
+  function renderMoodNote(todaySpent, today){
+    const box=$('moodNote'); if(!box) return;
+    const limit = Number(state.settings.dailyLimit)||0;
+    const countToday = state.transactions.filter(t=>t.date===today && !t.planned).length;
+    const word = countToday===1 ? 'запись' : 'записей';
+    let text;
+    if(countToday===0){
+      text = 'День начинается. Если будет трата — запиши, и всё будет видно без переживаний.';
+    } else if(limit>0 && todaySpent<=limit){
+      text = `Сегодня ${countToday} ${word} на ${money(todaySpent)} — спокойно, в рамках лимита. Так держать.`;
+    } else if(limit>0){
+      text = `Сегодня ${countToday} ${word} на ${money(todaySpent)}. Чуть больше обычного — это нормально, главное, что картина видна.`;
+    } else {
+      text = `Сегодня ${countToday} ${word} на ${money(todaySpent)} — учёт ведётся, это уже хорошо.`;
+    }
+    box.innerHTML = `<div class="mood-text">${esc(text)}</div>`;
+  }
+
   function renderCompareStats(){
     const box=$('compareStats'); if(!box) return;
     const card = $('compareCard');
@@ -1517,8 +1576,8 @@
       <span class="muted small">${limit>0 ? 'лимит '+money(limit)+'/день' : ''}</span>
     </div>
     <div class="chart-legend">
-      <span><i class="sw brand"></i>траты в пределах лимита</span>
-      <span><i class="sw bad"></i>выше лимита</span>
+      <span><i class="sw brand"></i>спокойно</span>
+      <span><i class="sw bad"></i>чуть больше обычного</span>
       <span><i class="sw future"></i>ещё не наступило</span>
     </div>`;
 
@@ -2420,7 +2479,7 @@
     if(kind==='transfer' && t.accountId===t.toAccountId) return notify('Счета перевода должны отличаться');
     lockSubmit($('txForm'));
     state.transactions.push(t); e.target.reset(); $('txDate').value=todayISO(); $('txPlanned').checked=false;
-    clearDraft($('txForm')); commit(); notify('Операция сохранена');
+    clearDraft($('txForm')); commit(); notify('Записал ' + money(amount) + ' — всё под контролем');
   });
 
   $('shiftForm').addEventListener('submit',e=>{
