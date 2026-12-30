@@ -13,6 +13,7 @@
     var t = p.theme || 'auto';
     if(t === 'auto' && window.matchMedia && !matchMedia('(prefers-color-scheme: dark)').matches) t = 'light';
     document.documentElement.dataset.theme = t;
+    if(p.skin === 'scandi') document.documentElement.dataset.skin = 'scandi';
   }catch(e){ document.documentElement.dataset.theme = 'light'; }
 })();
 </script>
@@ -65,6 +66,53 @@
     --toast-bg:#e6eaf5; --toast-ink:#0b1020; --backdrop:rgba(0,0,0,.6);
     --shadow:0 1px 2px rgba(0,0,0,.35),0 8px 24px rgba(0,0,0,.30);
   }
+
+  /* ---------- сканди-вид (альтернативная палитра, включается переключателем) ----------
+     Тёплая бумага + приглушённый сине-серый акцент, меньше яркости, больше воздуха. */
+  :root[data-skin="scandi"]{
+    --bg:#f7f5f1; --panel:#ffffff; --ink:#1f2937; --muted:#8a8f98; --line:#e8e3db;
+    --brand:#5b7a9d; --brand-soft:#eef2f6; --ok:#5f8f6d; --warn:#c08a4a; --bad:#b85c5c;
+    --ok-soft:rgba(95,143,109,.12); --warn-soft:rgba(192,138,74,.13); --bad-soft:rgba(184,92,92,.11);
+    --bad-line:rgba(184,92,92,.30); --chip-bg:rgba(120,120,110,.08); --track:rgba(120,120,110,.13);
+    --focus:rgba(91,122,157,.30);
+    --info-bg:#eef2f6; --info-line:#cfdbe6; --info-ink:#3d5873;
+    --warn-bg:#faf3ea; --warn-line:#e4c9a3; --warn-ink:#8a5d2b;
+    --toast-bg:#2b3138; --toast-ink:#f7f5f1; --backdrop:rgba(30,30,30,.35);
+    --radius:18px; --shadow:0 1px 2px rgba(70,60,40,.04),0 6px 20px rgba(70,60,40,.05);
+  }
+  :root[data-skin="scandi"][data-theme="dark"]{
+    --bg:#181a1c; --panel:#212427; --ink:#e8e6e1; --muted:#8f959b; --line:#2e3236;
+    --brand:#93aecb; --brand-soft:rgba(147,174,203,.13); --ok:#8fb59a; --warn:#d3ac73; --bad:#cf7f7f;
+    --ok-soft:rgba(143,181,154,.13); --warn-soft:rgba(211,172,115,.13); --bad-soft:rgba(207,127,127,.13);
+    --bad-line:rgba(207,127,127,.35); --chip-bg:rgba(255,255,255,.07); --track:rgba(255,255,255,.11);
+    --focus:rgba(147,174,203,.35);
+    --info-bg:rgba(147,174,203,.12); --info-line:rgba(147,174,203,.30); --info-ink:#c3d3e4;
+    --warn-bg:rgba(211,172,115,.10); --warn-line:rgba(211,172,115,.30); --warn-ink:#e4c69a;
+    --toast-bg:#e8e6e1; --toast-ink:#181a1c; --backdrop:rgba(0,0,0,.55);
+    --shadow:0 1px 2px rgba(0,0,0,.30),0 6px 20px rgba(0,0,0,.25);
+  }
+  @media (prefers-color-scheme: dark){
+    :root[data-skin="scandi"]:not([data-theme="light"]){
+      --bg:#181a1c; --panel:#212427; --ink:#e8e6e1; --muted:#8f959b; --line:#2e3236;
+      --brand:#93aecb; --brand-soft:rgba(147,174,203,.13); --ok:#8fb59a; --warn:#d3ac73; --bad:#cf7f7f;
+      --ok-soft:rgba(143,181,154,.13); --warn-soft:rgba(211,172,115,.13); --bad-soft:rgba(207,127,127,.13);
+      --bad-line:rgba(207,127,127,.35); --chip-bg:rgba(255,255,255,.07); --track:rgba(255,255,255,.11);
+      --focus:rgba(147,174,203,.35);
+      --info-bg:rgba(147,174,203,.12); --info-line:rgba(147,174,203,.30); --info-ink:#c3d3e4;
+      --warn-bg:rgba(211,172,115,.10); --warn-line:rgba(211,172,115,.30); --warn-ink:#e4c69a;
+      --toast-bg:#e8e6e1; --toast-ink:#181a1c; --backdrop:rgba(0,0,0,.55);
+      --shadow:0 1px 2px rgba(0,0,0,.30),0 6px 20px rgba(0,0,0,.25);
+    }
+  }
+  /* сканди: больше воздуха и мягче формы */
+  :root[data-skin="scandi"] .card{padding:20px;border-radius:18px}
+  :root[data-skin="scandi"] .main{padding:28px 30px 70px}
+  :root[data-skin="scandi"] h1{font-size:28px;letter-spacing:-.02em}
+  :root[data-skin="scandi"] .btn{border-radius:14px;font-weight:600}
+  :root[data-skin="scandi"] .btn.primary{box-shadow:none}
+  :root[data-skin="scandi"] input,:root[data-skin="scandi"] select,:root[data-skin="scandi"] textarea{border-radius:14px;padding:11px 14px}
+  :root[data-skin="scandi"] .item{border-radius:16px}
+  :root[data-skin="scandi"] .grid{gap:18px}
   *{box-sizing:border-box}
   html,body{margin:0;padding:0}
   body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:var(--bg);color:var(--ink);line-height:1.45}
@@ -132,7 +180,7 @@
   .banner{border-radius:14px;padding:12px 14px;font-size:13px;margin-bottom:14px;border:1px solid}
   .banner.info{background:var(--info-bg);border-color:var(--info-line);color:var(--info-ink)}
   .banner.warn{background:var(--warn-bg);border-color:var(--warn-line);color:var(--warn-ink)}
-  .two{display:grid;grid-template-columns:1.2fr .8fr;gap:14px}
+  .two{display:grid;grid-template-columns:1.2fr .8fr;gap:14px;align-items:start}
   .money-pos{color:var(--ok);font-weight:700}.money-neg{color:var(--bad);font-weight:700}
   .footer-note{margin-top:18px;color:var(--muted);font-size:12px}
   .modal-backdrop{position:fixed;inset:0;background:var(--backdrop);display:flex;align-items:center;justify-content:center;z-index:200;padding:16px}
@@ -169,8 +217,15 @@
   .goal-item{padding:14px 0}
   .goal-item + .goal-item{border-top:1px solid var(--line)}
   .goal-item:first-of-type{padding-top:4px}
-  .goal-plan{margin-top:8px;padding:8px 10px;border-radius:10px;background:var(--brand-soft);font-size:13px;color:var(--info-ink)}
+  .goal-plan{margin-top:8px;padding:7px 10px;border-radius:10px;background:var(--chip-bg);font-size:13px;color:var(--muted)}
+  .goal-plan b{color:var(--ink)}
   .goal-plan.bad{background:var(--bad-soft);color:var(--bad)}
+  /* тихие иконки-кнопки у цели */
+  .goal-icon{width:30px;height:30px;padding:0;display:inline-flex;align-items:center;justify-content:center;border-radius:9px;font-size:15px;line-height:1;color:var(--muted)}
+  .goal-icon:hover{color:var(--ink)}
+  /* приглушённая полоса цели (мягче яркого зелёного) */
+  .progress.goal-soft > i{opacity:.55}
+  :root[data-skin="scandi"] .progress.goal-soft > i{opacity:.7}
 
   /* ---------- сравнение с прошлым месяцем ---------- */
   .cmp-row{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
@@ -323,6 +378,47 @@
   .cal-legend .sw.task{background:var(--muted)}
   .cal-legend .sw.bill{background:var(--warn)}
   .cal-legend .sw.income{background:var(--ok)}
+
+  /* ---------- доска ---------- */
+  .board-tabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+  .board-tabs button{display:flex;align-items:center;gap:7px;border:1px solid var(--line);background:var(--panel);color:var(--muted);border-radius:12px;padding:10px 14px;font-weight:650;cursor:pointer}
+  .board-tabs button.active{background:var(--brand);border-color:var(--brand);color:#fff}
+  .board-cnt{background:var(--chip-bg);border-radius:999px;font-size:11px;padding:1px 7px;font-weight:700}
+  .board-tabs button.active .board-cnt{background:rgba(255,255,255,.25);color:#fff}
+  .board-list{display:grid;gap:12px}
+  .bcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel)}
+  .bcard.done{opacity:.72}
+  .bcard-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .bcard-title{font-weight:800;font-size:16px}
+  .bcard-prog{display:flex;align-items:center;gap:10px;margin-top:10px}
+  .bcard-prog .progress{flex:1;margin:0}
+  .bcard-prog .cnt{color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .bsub{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
+  .bsub:last-child{border-bottom:0}
+  .bsub input{margin-top:3px}
+  .bsub .txt{flex:1;min-width:0}
+  .bsub.done .txt{text-decoration:line-through;color:var(--muted)}
+  .bcard-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .bsub-add{display:flex;gap:6px;margin-top:8px}
+  .bsub-add input{padding:8px 10px;font-size:14px}
+  .bsub-add button{flex:0 0 auto}
+
+  /* ---------- смены за месяц: карточки-строки ---------- */
+  .shift-rows{display:grid;gap:8px}
+  .shift-row{display:flex;align-items:center;justify-content:space-between;gap:10px;border:1px solid var(--line);border-radius:14px;padding:10px 12px;background:var(--panel)}
+  .shift-when{min-width:0}
+  .shift-date{font-weight:700;font-size:14px}
+  .shift-time{color:var(--muted);font-size:13px;font-variant-numeric:tabular-nums}
+  .shift-figures{display:flex;flex-direction:column;align-items:flex-end;gap:2px;margin-left:auto;padding:0 8px;white-space:nowrap}
+  .shift-hours{color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+  .shift-pay{color:var(--ok);font-weight:700;font-variant-numeric:tabular-nums}
+  .shift-total{display:flex;gap:16px;align-items:baseline;justify-content:flex-end;flex-wrap:wrap;margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+  .shift-total b{color:var(--ink);font-size:15px}
+  @media(max-width:520px){
+    .shift-row{padding:9px 10px}
+    .shift-date{font-size:13px}
+  }
+
   @media(max-width:520px){
     .cal-day{min-height:96px;padding:4px 3px}
     .cal-ev{font-size:10px;padding:1px 3px}
@@ -350,6 +446,7 @@
       <button data-page="dashboard" class="active"><span class="nav-ic" aria-hidden="true">◉</span>Главная</button>
       <button data-page="money"><span class="nav-ic" aria-hidden="true">₽</span>Деньги</button>
       <button data-page="calendar"><span class="nav-ic" aria-hidden="true">▦</span>Календарь</button>
+      <button data-page="board"><span class="nav-ic" aria-hidden="true">☰</span>Доска</button>
       <button data-page="work"><span class="nav-ic" aria-hidden="true">⏱</span>Работа</button>
       <button data-page="settings"><span class="nav-ic" aria-hidden="true">⚙</span>Настройки</button>
     </nav>
@@ -391,8 +488,6 @@
 
       <div class="grid cards" id="kpis"></div>
 
-      <div class="card acc-breakdown" style="margin-top:14px" id="accountsBreakdown"></div>
-
       <div class="card" style="margin-top:14px" id="todayProgress"></div>
 
       <div class="card" style="margin-top:14px" id="rentGoal"></div>
@@ -403,35 +498,47 @@
       </div>
 
       <div class="card" style="margin-top:14px">
-        <h3>Идёт вверх?</h3>
-        <div id="compareStats"></div>
-      </div>
-
-      <div class="two" style="margin-top:14px">
-        <div class="card">
-          <h3>Расходы по дням месяца</h3>
-          <div id="chartDaily"></div>
-        </div>
-        <div class="card">
-          <h3>Куда уходят деньги</h3>
-          <div id="chartCats"></div>
-        </div>
-      </div>
-
-      <div class="two" style="margin-top:14px">
-        <div class="card">
-          <div class="row spread"><h3>Задачи на сегодня</h3><button class="btn ghost small" data-goto="calendar">Открыть календарь</button></div>
-          <div id="todayTasks" class="list"></div>
-        </div>
-        <div class="card">
-          <div class="row spread"><h3>Ближайшая работа</h3><button class="btn ghost small" data-goto="work">График</button></div>
-          <div id="nextShifts" class="list"></div>
-        </div>
+        <button class="list-toggle" id="accDashToggle" type="button" aria-expanded="false" aria-controls="accountsBreakdown">
+          <span class="lt-title">Где деньги</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div id="accountsBreakdown" class="lt-body"></div>
       </div>
 
       <div class="card" style="margin-top:14px">
-        <div class="row spread"><h3>Плановые платежи и деньги</h3><button class="btn ghost small" data-goto="money">Подробнее</button></div>
-        <div id="plannedList" class="list"></div>
+        <h3>Задачи на сегодня</h3>
+        <div id="todayTasks" class="list"></div>
+      </div>
+
+      <div class="card" style="margin-top:14px">
+        <button class="list-toggle" id="moreToggle" type="button" aria-expanded="false" aria-controls="moreBody">
+          <span class="lt-title">Графики, статистика и работа</span>
+          <span class="lt-arrow" aria-hidden="true">▾</span>
+        </button>
+        <div class="lt-body" id="moreBody">
+          <div class="card" style="margin-top:4px;border:0;padding:0;box-shadow:none;background:transparent" id="compareCard">
+            <h3>Идёт вверх?</h3>
+            <div id="compareStats"></div>
+          </div>
+          <div class="two" style="margin-top:0">
+            <div class="card" style="box-shadow:none;background:transparent;border:0;padding:0">
+              <h3>Расходы по дням месяца</h3>
+              <div id="chartDaily"></div>
+            </div>
+            <div class="card" style="box-shadow:none;background:transparent;border:0;padding:0">
+              <h3>Куда уходят деньги</h3>
+              <div id="chartCats"></div>
+            </div>
+          </div>
+          <div style="margin-top:14px">
+            <h3>Ближайшая работа</h3>
+            <div id="nextShifts" class="list"></div>
+          </div>
+          <div style="margin-top:14px">
+            <h3>Плановые платежи и деньги</h3>
+            <div id="plannedList" class="list"></div>
+          </div>
+        </div>
       </div>
     </section>
 
@@ -519,7 +626,22 @@
       </div>
     </section>
 
-    <!-- DAY -->
+    <!-- BOARD -->
+    <section id="page-board" class="page">
+      <div class="topbar">
+        <div><h1>Доска</h1><div class="sub">Увлечения и дела по статусу · тест</div></div>
+        <div class="row"><button class="btn primary" id="boardAdd">+ карточка</button></div>
+      </div>
+
+      <div class="board-tabs" id="boardTabs">
+        <button data-board-col="plan" type="button" class="active">План <span class="board-cnt" id="cnt-plan">0</span></button>
+        <button data-board-col="doing" type="button">Делаю <span class="board-cnt" id="cnt-doing">0</span></button>
+        <button data-board-col="done" type="button">Готово <span class="board-cnt" id="cnt-done">0</span></button>
+      </div>
+
+      <div id="boardList" class="board-list"></div>
+    </section>
+
     <!-- WORK -->
     <section id="page-work" class="page">
       <div class="topbar">
@@ -601,6 +723,12 @@
               <option value="dark">тёмная</option>
             </select>
           </label>
+          <label>Вид
+            <select id="setSkin">
+              <option value="classic">классический</option>
+              <option value="scandi">сканди</option>
+            </select>
+          </label>
           <button class="btn primary" type="submit">Сохранить</button>
         </form>
         </div>
@@ -678,7 +806,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 2.1. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 2.7. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -721,8 +849,15 @@
     const pref = readPrefs().theme || 'auto';
     if($('themeToggle')) $('themeToggle').value = pref;
     if($('setTheme')) $('setTheme').value = pref;
+    if($('setSkin')) $('setSkin').value = readPrefs().skin || 'classic';
     const meta = document.querySelector('meta[name="theme-color"]');
     if(meta) meta.setAttribute('content', resolvedTheme()==='dark' ? '#0b1020' : '#2563eb');
+  }
+  function setSkin(skin){
+    writePrefs(Object.assign({}, readPrefs(), { skin: skin || 'classic' }));
+    if(skin==='scandi') document.documentElement.dataset.skin = 'scandi';
+    else delete document.documentElement.dataset.skin;
+    syncThemeUI();
   }
   function resolvedTheme(){
     const t = document.documentElement.dataset.theme;
@@ -978,6 +1113,7 @@
       if(ft>0 || fs>0) goals.push({ id:uid(), name:'Подушка', saved:fs, target:ft, legacy:'fund' });
       d.goals=goals;
     }
+    if(!Array.isArray(d.board)) d.board=[];
     // миграция: добавляем категорию «Аванс», если её ещё нет
     if(!d.categories.some(c=>c.id==='cat_advance' || (c.kind==='income' && c.name==='Аванс'))){
       d.categories.push({ id:'cat_advance', name:'Аванс', kind:'income', budget:0 });
@@ -1170,7 +1306,6 @@
     const afterPlans=spend-plannedUpcoming;
     const nextIncome = nextIncomeWindow();
     const days = nextIncome.days;
-    const safeDaily = days>0 ? Math.max(0, afterPlans/days) : 0;
     const todaySpent=sumTx(state.transactions.filter(t=>t.date===today),'expense',false);
     const tasksToday=state.tasks.filter(t=>t.date===today);
     const doneToday=tasksToday.filter(t=>t.done).length;
@@ -1181,6 +1316,8 @@
     const rentReserve = totalSavedGoals();
     // свободные деньги = баланс счётов минус отложенное в цели
     const freeUntilSalary = spend - rentReserve;
+    // в день: именно от СВОБОДНЫХ денег, а не от полного баланса
+    const safeDaily = days>0 ? Math.max(0, freeUntilSalary/days) : 0;
 
     // ---- прогноз: хватит ли денег до прихода при текущем темпе трат ----
     // берём фактические расходы за последние 7 дней (кроме плановых)
@@ -1313,9 +1450,14 @@
   }
   function renderCompareStats(){
     const box=$('compareStats'); if(!box) return;
+    const card = $('compareCard');
     const cur = monthISO();
     const prev = prevMonthOf(cur);
     const a = monthStats(cur), b = monthStats(prev);
+    // если в прошлом месяце вообще нет данных — не показываем пустую карточку
+    const prevHasData = b.income || b.expense || b.shifts || b.hours || b.pay;
+    if(card) card.style.display = prevHasData ? '' : 'none';
+    if(!prevHasData){ box.innerHTML=''; return; }
     // доход — чем больше, тем лучше; расходы — чем меньше, тем лучше; часы — вверх
     box.innerHTML = `
       <div class="cmp-bars">
@@ -1477,7 +1619,7 @@
       const planLine = plan && plan.expired
         ? `<div class="goal-plan bad">Срок прошёл — поправь дату или сумму</div>`
         : plan
-          ? `<div class="goal-plan">Вкладывай <b>${money(plan.perDay)}</b> в день <span class="muted small">(~${money(plan.perMonth)}/мес) · осталось ${plan.daysLeft} дн.</span></div>`
+          ? `<div class="goal-plan">Вкладывай <b>${money(plan.perDay)}</b> в день <span class="muted small">~${money(plan.perMonth)}/мес · ${plan.daysLeft} дн.</span></div>`
           : '';
       const deadlineLine = g.deadline
         ? `<span class="muted small">к ${fmtDate(g.deadline)}</span>`
@@ -1487,13 +1629,13 @@
           <b>${esc(g.name||'Цель')} ${deadlineLine}</b>
           <span class="goal-mid ${full?'ok':''}">${money(saved)} <span class="muted">${target>0?'из '+money(target):'накоплено'}</span></span>
         </div>
-        ${target>0?`<div class="progress goal-bar ${full?'ok':''}" style="height:12px;margin-top:6px"><i style="width:${pct}%"></i></div>`:''}
+        ${target>0?`<div class="progress goal-bar ${full?'ok':''} goal-soft" style="height:10px;margin-top:6px"><i style="width:${pct}%"></i></div>`:''}
         <div class="row spread" style="margin-top:6px">
           <span class="muted small">${target<=0 ? 'без цели — просто откладываешь' : (full ? 'Собрано полностью' : 'осталось ' + money(Math.max(0, target-saved)))}</span>
-          <span class="row" style="gap:6px">
-            <button class="btn primary small" data-goal-add="${g.id}" type="button">+ добавить</button>
-            <button class="btn ghost small" data-goal-edit="${g.id}" type="button">Изменить</button>
-            <button class="btn danger small" data-goal-del="${g.id}" type="button" title="Удалить цель">×</button>
+          <span class="row" style="gap:4px">
+            <button class="btn ghost small goal-icon" data-goal-add="${g.id}" type="button" title="Добавить сумму">+</button>
+            <button class="btn ghost small goal-icon" data-goal-edit="${g.id}" type="button" title="Изменить">✎</button>
+            <button class="btn ghost small goal-icon" data-goal-del="${g.id}" type="button" title="Удалить">×</button>
           </span>
         </div>
         ${planLine}
@@ -1952,9 +2094,35 @@
       }
     }
 
-    $('shiftList').innerHTML = shifts.length ? `<table class="table"><thead><tr><th>Дата</th><th>Время</th><th>Часы</th><th>Доход</th><th></th></tr></thead><tbody>`+
-      shifts.map(s=>`<tr><td>${esc(fmtDate(s.date))}</td><td>${esc(s.start)}–${esc(s.end)}</td><td>${shiftHours(s).toFixed(1)}</td><td class="money-pos">${money(shiftHours(s)*(Number(s.rate)||0))}</td><td><button class="btn danger small" data-del-shift="${s.id}" title="Удалить">×</button></td></tr>`).join('')+
-      '</tbody></table>' : '<div class="empty">Смен за месяц нет.</div>';
+    // смены за месяц — карточками-строками + итог
+    if(shifts.length){
+      const totalHours = shifts.reduce((s,x)=>s+shiftHours(x),0);
+      const totalPay = shifts.reduce((s,x)=>s+shiftHours(x)*(Number(x.rate)||0),0);
+      $('shiftList').innerHTML = `<div class="shift-rows">` + shifts.map(s=>{
+        const h = shiftHours(s), pay = h*(Number(s.rate)||0);
+        return `<div class="shift-row">
+          <div class="shift-when">
+            <div class="shift-date">${esc(fmtDate(s.date))}</div>
+            <div class="shift-time">${esc(s.start)}–${esc(s.end)}</div>
+          </div>
+          <div class="shift-figures">
+            <span class="shift-hours">${h.toFixed(1)} ч</span>
+            <span class="shift-pay">${money(pay)}</span>
+          </div>
+          <div class="row" style="gap:6px">
+            <button class="btn ghost small" data-edit-shift="${s.id}" type="button" title="Изменить смену">✎</button>
+            <button class="btn danger small" data-del-shift="${s.id}" type="button" title="Удалить смену">×</button>
+          </div>
+        </div>`;
+      }).join('') + `</div>
+      <div class="shift-total">
+        <span>${shifts.length} ${ruShiftWord(shifts.length)}</span>
+        <span>${totalHours.toFixed(1)} ч</span>
+        <b>${money(totalPay)}</b>
+      </div>`;
+    } else {
+      $('shiftList').innerHTML = '<div class="empty">Смен за месяц нет.</div>';
+    }
   }
 
   // ---------- настройки ----------
@@ -1999,6 +2167,7 @@
     $('setDreamSaved').value=state.settings.dreamSaved||0;
     $('setDreamMonths').value=state.settings.dreamMonths||6;
     $('setTheme').value = readPrefs().theme || 'auto';
+    if($('setSkin')) $('setSkin').value = readPrefs().skin || 'classic';
     $('accountList').innerHTML=state.accounts.map(a=>`
       <div class="item ${isIdleAccount(a)&&!a.primary?'idle':''}">
         <div><div class="title">${esc(a.name)}${a.primary?' <span class="chip brand">основной</span>':''}${isIdleAccount(a)?' <span class="chip">не используется</span>':''}</div>
@@ -2028,8 +2197,46 @@
   }
 
   function renderAll(){
-    try{ renderDashboard(); renderMoney(); renderCalendar(); renderWork(); renderSettings(); }
+    try{ renderDashboard(); renderMoney(); renderCalendar(); renderBoard(); renderWork(); renderSettings(); }
     catch(err){ console.error(err); notify('Ошибка отображения — данные сохранены'); }
+  }
+
+  // ---------- доска: увлечения и дела по статусу (тест) ----------
+  let boardCol = 'plan';
+  function ensureBoard(){ if(!Array.isArray(state.board)) state.board = []; return state.board; }
+  function renderBoard(){
+    const list = $('boardList'); if(!list) return;
+    const cards = ensureBoard();
+    // счётчики на табах
+    ['plan','doing','done'].forEach(c=>{
+      const el=$('cnt-'+c); if(el) el.textContent = String(cards.filter(x=>x.status===c).length);
+    });
+    document.querySelectorAll('#boardTabs button').forEach(b=>b.classList.toggle('active', b.dataset.boardCol===boardCol));
+    const shown = cards.filter(c=>c.status===boardCol);
+    const emptyText = boardCol==='plan' ? 'План пуст. Нажми «+ карточка», чтобы добавить увлечение или дело.' :
+                      boardCol==='doing' ? 'Ничего в работе. Переведи карточку из «Плана».' :
+                      'Ещё ничего не готово. Когда сделаешь — переведи сюда.';
+    list.innerHTML = shown.length ? shown.map(c=>{
+      const subs = Array.isArray(c.subtasks) ? c.subtasks : [];
+      const doneSubs = subs.filter(s=>s.done).length;
+      const pct = subs.length ? Math.round(doneSubs/subs.length*100) : 0;
+      const nextBtn = boardCol==='plan' ? `<button class="btn primary small" data-board-move="doing" data-board-id="${c.id}" type="button">В работу →</button>`
+                   : boardCol==='doing' ? `<button class="btn primary small" data-board-move="done" data-board-id="${c.id}" type="button">Готово ✓</button><button class="btn ghost small" data-board-move="plan" data-board-id="${c.id}" type="button">← В план</button>`
+                   : `<button class="btn ghost small" data-board-move="doing" data-board-id="${c.id}" type="button">← В работу</button>`;
+      return `<div class="bcard ${boardCol==='done'?'done':''}">
+        <div class="bcard-top">
+          <div class="bcard-title">${esc(c.title||'Без названия')}</div>
+          <button class="btn danger small" data-board-del="${c.id}" type="button" title="Удалить">×</button>
+        </div>
+        ${subs.length ? `<div class="bcard-prog"><div class="progress ${pct>=100?'':'warn'}"><i style="width:${pct}%"></i></div><span class="cnt">${doneSubs}/${subs.length}</span></div>` : ''}
+        ${subs.length ? `<div style="margin-top:8px">${subs.map(s=>`<label class="bsub ${s.done?'done':''}"><input type="checkbox" data-board-sub="${c.id}:${s.id}" ${s.done?'checked':''} style="width:auto"><span class="txt">${esc(s.title)}</span></label>`).join('')}</div>` : ''}
+        <div class="bsub-add">
+          <input placeholder="Добавить шаг..." data-board-newsub="${c.id}">
+          <button class="btn ghost small" data-board-addsub="${c.id}" type="button">+ шаг</button>
+        </div>
+        <div class="bcard-actions">${nextBtn}</div>
+      </div>`;
+    }).join('') : `<div class="empty">${emptyText}</div>`;
   }
 
   // ---------- черновики форм (не терять начатый ввод) ----------
@@ -2112,6 +2319,9 @@
   setupToggle('backupToggle','backupBody','backupOpen');
   setupToggle('historyToggle','historyBody','historyOpen');
   setupToggle('installToggle','installBody','installOpen');
+  // свёртки на главной
+  setupToggle('accDashToggle','accountsBreakdown','accDashOpen');
+  setupToggle('moreToggle','moreBody','moreOpen');
 
   // ---------- калькулятор: сколько тратить в день ----------
   function readCalcInputs(){
@@ -2158,9 +2368,23 @@
   // тема
   $('themeToggle').addEventListener('change',e=>setTheme(e.target.value));
   $('setTheme').addEventListener('change',e=>setTheme(e.target.value));
+  $('setSkin').addEventListener('change',e=>setSkin(e.target.value));
 
   // быстрый ввод расхода
   $('quickFab').addEventListener('click', ()=>openQuickInput());
+
+  // доска: табы-колонки и добавление карточки
+  $('boardTabs').addEventListener('click', e=>{
+    const b=e.target.closest('[data-board-col]'); if(!b) return;
+    boardCol = b.dataset.boardCol; renderBoard();
+  });
+  $('boardAdd').addEventListener('click', async()=>{
+    const title = await askPrompt('Что за увлечение или дело? (например, Бегать по утрам)','','Новая карточка');
+    if(!title || !title.trim()) return;
+    ensureBoard();
+    state.board.push({ id:uid(), title:title.trim(), status:boardCol, subtasks:[] });
+    commit(); notify('Карточка добавлена');
+  });
 
   // ---------- защита от двойного добавления ----------
   // Блокирует повторный submit и повторный тап по кнопке, пока не истечёт окно.
@@ -2365,6 +2589,37 @@
       const bill=state.bills.find(b=>b.id===payBill);
       if(bill && await askConfirm(`Отметить оплаченным «${bill.name}» на ${money(bill.amount)}? Создастся расход.`,'Оплата')){
         markBillPaid(bill, billPayMonth(bill));
+      }
+    }
+    // доска
+    const bMove=e.target.closest('[data-board-move]');
+    if(bMove){
+      const card = ensureBoard().find(c=>c.id===bMove.dataset.boardId);
+      if(card){ card.status = bMove.dataset.boardMove; commit(); }
+    }
+    const bAddSub=e.target.closest('[data-board-addsub]');
+    if(bAddSub){
+      const card = ensureBoard().find(c=>c.id===bAddSub.dataset.boardAddsub);
+      const input = document.querySelector(`[data-board-newsub="${bAddSub.dataset.boardAddsub}"]`);
+      if(card && input){
+        const title = input.value.trim();
+        if(title){ if(!Array.isArray(card.subtasks)) card.subtasks=[]; card.subtasks.push({ id:uid(), title, done:false }); commit(); }
+        else input.focus();
+      }
+    }
+    const bSub=e.target.closest('[data-board-sub]');
+    if(bSub){
+      const [cardId, subId] = String(bSub.dataset.boardSub).split(':');
+      const card = ensureBoard().find(c=>c.id===cardId);
+      const sub = card && (card.subtasks||[]).find(s=>s.id===subId);
+      if(sub){ sub.done = !sub.done; doSave(); renderBoard(); }
+    }
+    const bDel=e.target.closest('[data-board-del]');
+    if(bDel){
+      const card = ensureBoard().find(c=>c.id===bDel.dataset.boardDel);
+      if(card && await askConfirm('Удалить карточку «'+card.title+'»?', 'Удалить карточку')){
+        state.board = state.board.filter(c=>c.id!==card.id);
+        commit(); notify('Карточка удалена');
       }
     }
 
