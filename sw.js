@@ -8,7 +8,7 @@
 
    ВАЖНО: при изменении CACHE_VERSION старый кэш удаляется при активации.
    Поднимайте версию при каждом релизе index.html. */
-const CACHE_VERSION = 'my-order-v2';
+const CACHE_VERSION = 'my-order-v31';
 const CORE_ASSETS = [
   './',
   './index.html',
