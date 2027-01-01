@@ -283,6 +283,14 @@
   .week-h{font-size:11px;color:var(--brand);font-weight:700;min-height:14px;font-variant-numeric:tabular-nums}
   /* подсказка об отдыхе */
   .rest-hint{padding:10px 12px;border-radius:12px;background:var(--warn-soft);color:var(--warn-ink);font-size:14px;font-weight:600}
+  /* ритм недели */
+  .rhythm-row{display:flex;align-items:baseline;gap:8px;font-size:14px}
+  .rhythm-row b{font-size:16px}
+  .rhythm-bar{height:8px;border-radius:999px;background:var(--track);overflow:hidden;margin-top:8px}
+  .rhythm-bar > i{display:block;height:100%;background:var(--brand);border-radius:999px}
+  .rhythm-tips{display:grid;gap:6px;margin-top:10px}
+  .can-rest{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--ok-soft);color:var(--ok);font-size:14px}
+  .can-rest b{color:var(--ok)}
 
   /* калькулятор расходов */
   .calc-result{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--brand-soft);border:1px solid var(--info-line);color:var(--info-ink)}
@@ -883,7 +891,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 2.14. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 2.16. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -1077,6 +1085,13 @@
     if(b===1) return 'смена';
     if(b>=2 && b<=4) return 'смены';
     return 'смен';
+  }
+  // «выходной / выходных»: 1 выходной, 2 выходных, 5 выходных
+  function ruRestWord(n){
+    const a=Math.abs(n)%100, b=a%10;
+    if(a>10 && a<20) return 'выходных';
+    if(b===1) return 'выходной';
+    return 'выходных';
   }
   function nextSalaryDate(day){
     const now=new Date(); const y=now.getFullYear(), m=now.getMonth();
@@ -2146,23 +2161,67 @@
   }
 
   // ---------- работа ----------
-  // правило отдыха: если вчера/сегодня была долгая смена — подсказка отдохнуть
+  // «Ритм недели»: баланс смен и отдыха на текущей неделе — без советов, которые не в твоей власти
   function renderRestHint(){
     const box=$('restHint'); if(!box) return;
+    const now = new Date();
+    const dow = (now.getDay()+6)%7;
+    const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate()-dow);
     const today = todayISO();
-    const yest = (()=>{ const d=new Date(today+'T00:00:00'); d.setDate(d.getDate()-1); return localISO(d); })();
-    const todayShifts = state.shifts.filter(s=>s.date===today);
-    const yestShifts = state.shifts.filter(s=>s.date===yest);
-    const yestHours = yestShifts.reduce((s,x)=>s+shiftHours(x),0);
-    const todayHours = todayShifts.reduce((s,x)=>s+shiftHours(x),0);
-    let text='';
-    if(yestHours>=12) text='Вчера была долгая смена ('+yestHours.toFixed(1)+' ч) — сегодня лучше отдохнуть.';
-    else if(todayHours>=12) text='Сегодня долгая смена ('+todayHours.toFixed(1)+' ч) — завтра лучше без смены.';
-    else if(yestHours>0 && todayHours>0) text='Две смены подряд — не забудь про отдых.';
-    if(text){
-      box.style.display='';
-      box.innerHTML = `<div class="rest-hint">${esc(text)}</div>`;
-    } else box.style.display='none';
+    const days=[];
+    for(let i=0;i<7;i++){
+      const d=new Date(monday); d.setDate(monday.getDate()+i);
+      const iso=localISO(d);
+      const sh=state.shifts.filter(s=>s.date===iso);
+      const h=sh.reduce((s,x)=>s+shiftHours(x),0);
+      days.push({ iso, h, count:sh.length, isPast:iso<today });
+    }
+    const weekHours=days.reduce((s,d)=>s+d.h,0);
+    const workDays=days.filter(d=>d.count>0).length;
+    const restDays=7-workDays;
+    const normPerWeek = (Number(state.settings.normHours)||0)>0 ? (Number(state.settings.normHours)/4.345) : 0;
+    // максимальная серия дней подряд со сменами
+    let maxStreak=0, cur=0;
+    for(const d of days){ cur = d.count>0 ? cur+1 : 0; if(cur>maxStreak) maxStreak=cur; }
+    // сколько уже прошло дней недели (для оценки «темп»)
+    const passed = days.filter(d=>d.isPast || d.iso===today).length;
+    const tips=[];
+    if(workDays===0 && weekHours===0) tips.push('Смен на этой неделе пока не стоит.');
+    else {
+      if(normPerWeek>0){
+        if(weekHours > normPerWeek*1.15) tips.push(`Эта неделя плотная: ${weekHours.toFixed(0)} ч (при норме ~${normPerWeek.toFixed(0)} ч/нед).`);
+        else if(passed>=5 && weekHours < normPerWeek*0.7) tips.push(`Неделя недобирает: ${weekHours.toFixed(0)} ч из ~${normPerWeek.toFixed(0)} ч/нед.`);
+      }
+      if(maxStreak>=3) tips.push(`${maxStreak} дня подряд со сменами — при возможности разбавь отдыхом.`);
+    }
+    box.style.display='';
+    // сколько выходных можно ещё взять до конца месяца, чтобы не просесть по норме
+    const normMonth = Number(state.settings.normHours)||0;
+    const curMonth = monthISO();
+    const monthShifts = state.shifts.filter(s=>(s.date||'').slice(0,7)===curMonth);
+    const monthHours = monthShifts.reduce((s,x)=>s+shiftHours(x),0);
+    const avgLen = monthShifts.length ? monthHours/monthShifts.length : 0;
+    let canRest = null;
+    if(normMonth>0 && avgLen>0){
+      const leftH = Math.max(0, normMonth - monthHours);
+      const d = new Date(today+'T00:00:00');
+      const daysInM = new Date(d.getFullYear(), d.getMonth()+1, 0).getDate();
+      const daysRemain = Math.max(0, daysInM - d.getDate());
+      const shiftsNeeded = Math.ceil(leftH/avgLen);
+      canRest = Math.max(0, daysRemain - shiftsNeeded);
+    }
+    box.innerHTML = `<h3 style="margin:0 0 8px">Ритм недели</h3>
+      <div class="rhythm">
+        <div class="rhythm-row">
+          <span>Рабочих дней</span><b>${workDays}</b>
+          <span class="muted">·</span>
+          <span>отдыха</span><b>${restDays}</b>
+        </div>
+        <div class="rhythm-bar" title="рабочие и выходные дни"><i style="width:${Math.round(workDays/7*100)}%"></i></div>
+        <div class="muted small" style="margin-top:6px">Часов за неделю: <b>${weekHours.toFixed(0)}</b>${normPerWeek>0?` · норма ~${normPerWeek.toFixed(0)} ч/нед.`:''}${maxStreak?` · подряд: ${maxStreak} дн.`:''}</div>
+        ${canRest!==null ? `<div class="can-rest"><b>Можно взять ещё ${canRest} ${ruRestWord(canRest)}</b> до конца месяца — по норме не просядешь.</div>` : ''}
+      </div>
+      ${tips.length?`<div class="rhythm-tips">${tips.map(t=>`<div class="rest-hint">${esc(t)}</div>`).join('')}</div>`:''}`;
   }
 
   function renderWork(){
