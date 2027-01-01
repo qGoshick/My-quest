@@ -296,6 +296,10 @@
   .fab{position:fixed;right:18px;bottom:96px;width:60px;height:60px;border-radius:50%;border:0;background:var(--brand);color:#fff;
     font-size:32px;font-weight:700;line-height:1;cursor:pointer;z-index:150;box-shadow:0 8px 24px rgba(0,0,0,.28);display:flex;align-items:center;justify-content:center}
   .fab:active{transform:scale(.96)}
+  /* на телефоне — над нижним меню, с учётом «безопасной зоны» iPhone (вырез снизу) */
+  @media(max-width:900px){
+    .fab{bottom:calc(env(safe-area-inset-bottom, 0px) + 84px);right:14px;width:56px;height:56px;font-size:30px}
+  }
   @media(min-width:901px){ .fab{bottom:24px;right:24px} }
 
   /* ---------- сворачиваемые списки ---------- */
@@ -395,22 +399,45 @@
   .board-tabs button.active .board-cnt{background:rgba(255,255,255,.25);color:#fff}
   .board-list{display:grid;gap:14px;grid-template-columns:1fr}
   @media(min-width:760px){ .board-list{grid-template-columns:repeat(auto-fill,minmax(300px,1fr));align-items:start} }
-  .bcard{border:1px solid var(--line);border-radius:14px;padding:14px;background:var(--panel);display:flex;flex-direction:column;min-width:0}
-  .bcard.done{opacity:.72}
-  .bcard-top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
-  .bcard-title{font-weight:800;font-size:16px;overflow-wrap:anywhere}
-  .bcard-prog{display:flex;align-items:center;gap:10px;margin-top:10px}
-  .bcard-prog .progress{flex:1;margin:0}
+  .bcard{border:1px solid var(--line);border-radius:16px;padding:16px;background:var(--panel);display:flex;flex-direction:column;min-width:0;position:relative;overflow:hidden}
+  .bcard::before{content:'';position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--brand);opacity:.85}
+  .bcard.st-doing::before{background:var(--warn)}
+  .bcard.st-done::before{background:var(--ok)}
+  .bcard.st-done{opacity:.78}
+  .bcard-head{display:flex;justify-content:space-between;gap:10px;align-items:flex-start;padding-left:6px}
+  .bcard-title{font-weight:800;font-size:17px;overflow-wrap:anywhere;cursor:pointer;line-height:1.3}
+  .bcard-pen{font-size:12px;color:var(--muted);margin-left:6px;opacity:.6}
+  .bcard-title:hover .bcard-pen{opacity:1;color:var(--brand)}
+  .bcard-check{color:var(--ok);font-weight:800;font-size:18px;flex:0 0 auto}
+  .bcard-prog{display:flex;align-items:center;gap:10px;margin-top:12px;padding-left:6px}
+  .bcard-prog .progress{flex:1;margin:0;height:6px}
   .bcard-prog .cnt{color:var(--muted);font-size:12px;font-weight:700;white-space:nowrap;font-variant-numeric:tabular-nums}
+  .bsub-list{margin-top:8px;padding-left:6px}
   .bsub{display:flex;align-items:flex-start;gap:8px;padding:6px 0;border-bottom:1px dashed var(--line);font-size:14px}
   .bsub:last-child{border-bottom:0}
   .bsub input{margin-top:3px;flex:0 0 auto}
   .bsub .txt{flex:1;min-width:0;overflow-wrap:anywhere}
   .bsub.done .txt{text-decoration:line-through;color:var(--muted)}
-  .bcard-actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .bcard-nosteps{margin:10px 0 0 6px;color:var(--muted);font-size:13px}
+  .bsub-add-row{margin:10px 0 0 6px}
+  .bcard-addstep{background:transparent;border:0;padding:2px 0;color:var(--muted);font-size:13px;font-weight:600;cursor:pointer}
+  .bcard-addstep:hover{color:var(--brand)}
+  .bsub-add-row input.bcard-step-input{flex:1;min-width:0;padding:7px 10px;font-size:13px}
+  .bcard-actions{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-top:12px;padding-left:6px}
+  .bcard-del{margin-left:auto;background:transparent;border:0;color:var(--muted);font-size:14px;cursor:pointer;padding:2px 4px;border-radius:6px;opacity:.6}
+  .bcard-del:hover{opacity:1;color:var(--bad)}
   .bsub-add{display:flex;gap:6px;margin-top:8px}
   .bsub-add input{padding:7px 10px;font-size:13px;min-width:0}
   .bsub-add button{flex:0 0 auto}
+
+  /* окно карточки доски */
+  .card-dlg{max-width:460px}
+  .cd-steps-title{font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:14px 0 8px}
+  .cd-steps{display:grid;gap:6px;max-height:32vh;overflow:auto}
+  .cd-step{display:flex;align-items:center;gap:8px}
+  .cd-step input[type="checkbox"]{flex:0 0 auto}
+  .cd-step input[type="text"], .cd-step input:not([type]){flex:1;min-width:0;padding:8px 10px;font-size:14px}
+  .cd-step button{flex:0 0 auto}
 
   /* ---------- смены за месяц: карточки-строки ---------- */
   .shift-rows{display:grid;gap:8px}
@@ -438,10 +465,10 @@
     .app{grid-template-columns:1fr}
     .side{position:fixed;left:0;right:0;bottom:0;top:auto;height:auto;border-right:0;border-top:1px solid var(--line);z-index:20;padding:8px}
     .logo,.tag{display:none}
-    .nav{grid-template-columns:repeat(5,1fr)}
-    .nav button{justify-content:center;padding:10px 6px;font-size:12px;gap:4px;flex-direction:column}
-    .nav-ic{width:26px;height:26px;font-size:13px}
-    .main{padding:16px 14px 90px}
+    .nav{grid-template-columns:repeat(6,1fr)}
+    .nav button{justify-content:center;padding:8px 2px;font-size:10px;gap:3px;flex-direction:column;min-width:0}
+    .nav-ic{width:24px;height:24px;font-size:12px}
+    .main{padding:16px 14px 96px}
     .two{grid-template-columns:1fr}
   }
 </style>
@@ -841,7 +868,7 @@
       </div>
     </section>
 
-    <div class="footer-note">Локальная версия 2.11. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
+    <div class="footer-note">Локальная версия 2.14. Данные не отправляются в интернет. Следующие шаги: установщик для ПК, синхронизация и мобильная версия.</div>
   </main>
 </div>
 
@@ -2279,21 +2306,21 @@
       const subs = Array.isArray(c.subtasks) ? c.subtasks : [];
       const doneSubs = subs.filter(s=>s.done).length;
       const pct = subs.length ? Math.round(doneSubs/subs.length*100) : 0;
-      const nextBtn = boardCol==='plan' ? `<button class="btn primary small" data-board-move="doing" data-board-id="${c.id}" type="button">В работу →</button>`
-                   : boardCol==='doing' ? `<button class="btn primary small" data-board-move="done" data-board-id="${c.id}" type="button">Готово ✓</button><button class="btn ghost small" data-board-move="plan" data-board-id="${c.id}" type="button">← В план</button>`
+      const nextBtn = boardCol==='plan' ? `<button class="btn ghost small" data-board-move="doing" data-board-id="${c.id}" type="button">В работу →</button>`
+                   : boardCol==='doing' ? `<button class="btn ghost small" data-board-move="done" data-board-id="${c.id}" type="button">Готово ✓</button><button class="btn ghost small" data-board-move="plan" data-board-id="${c.id}" type="button">← В план</button>`
                    : `<button class="btn ghost small" data-board-move="doing" data-board-id="${c.id}" type="button">← В работу</button>`;
-      return `<div class="bcard ${boardCol==='done'?'done':''}">
-        <div class="bcard-top">
-          <div class="bcard-title">${esc(c.title||'Без названия')}</div>
-          <button class="btn danger small" data-board-del="${c.id}" type="button" title="Удалить">×</button>
+      return `<div class="bcard st-${boardCol} ${boardCol==='done'?'done':''}">
+        <div class="bcard-head">
+          <div class="bcard-title" data-board-edit="${c.id}" title="Нажмите, чтобы изменить">${esc(c.title||'Без названия')}<span class="bcard-pen" aria-hidden="true">✎</span></div>
+          ${boardCol==='done'?'<span class="bcard-check" aria-label="готово">✓</span>':''}
         </div>
-        ${subs.length ? `<div class="bcard-prog"><div class="progress ${pct>=100?'':'warn'}"><i style="width:${pct}%"></i></div><span class="cnt">${doneSubs}/${subs.length}</span></div>` : ''}
-        ${subs.length ? `<div style="margin-top:8px">${subs.map(s=>`<label class="bsub ${s.done?'done':''}"><input type="checkbox" data-board-sub="${c.id}:${s.id}" ${s.done?'checked':''} style="width:auto"><span class="txt">${esc(s.title)}</span></label>`).join('')}</div>` : ''}
-        <div class="bsub-add">
-          <input placeholder="Добавить шаг..." data-board-newsub="${c.id}">
-          <button class="btn ghost small" data-board-addsub="${c.id}" type="button">+ шаг</button>
+        ${subs.length ? `<div class="bcard-prog"><div class="progress ${pct>=100?'':'warn'}"><i style="width:${pct}%"></i></div><span class="cnt">${doneSubs}/${subs.length}</span></div>
+          <div class="bsub-list">${subs.map(s=>`<label class="bsub ${s.done?'done':''}"><input type="checkbox" data-board-sub="${c.id}:${s.id}" ${s.done?'checked':''} style="width:auto"><span class="txt">${esc(s.title)}</span></label>`).join('')}</div>`
+          : `<div class="bcard-nosteps">пока нет шагов</div>`}
+        <div class="bsub-add-row">
+          <button class="bcard-addstep" data-board-showadd="${c.id}" type="button">+ добавить шаг</button>
         </div>
-        <div class="bcard-actions">${nextBtn}</div>
+        <div class="bcard-actions">${nextBtn}<button class="bcard-del" data-board-del="${c.id}" type="button" title="Удалить карточку">✕</button></div>
       </div>`;
     }).join('') : `<div class="empty">${emptyText}</div>`;
   }
@@ -2432,18 +2459,103 @@
   // быстрый ввод расхода
   $('quickFab').addEventListener('click', ()=>openQuickInput());
 
+  // ---------- окно карточки: создание и правка (название, шаги, колонка) ----------
+  let cardDialogOpen = false;
+  function openCardDialog(cardId){
+    if(cardDialogOpen) return;
+    cardDialogOpen = true;
+    ensureBoard();
+    const editing = cardId ? state.board.find(c=>c.id===cardId) : null;
+    const subs = editing ? (Array.isArray(editing.subtasks)?editing.subtasks:[]) : [];
+    const initStatus = editing ? (editing.status||'plan') : boardCol;
+    let stepList = subs.map(s=>({ id:s.id, title:s.title, done:!!s.done }));
+    $('modalRoot').innerHTML = `<div class="modal-backdrop" id="modalBackdrop"><div class="modal card-dlg" role="dialog" aria-modal="true">
+      <div class="row spread"><h3 style="margin:0">${editing?'Карточка':'Новая карточка'}</h3><button class="btn ghost small" id="cdClose" type="button" aria-label="Закрыть">✕</button></div>
+      <label style="margin-top:12px">Название
+        <input id="cdTitle" placeholder="например, Бегать по утрам" value="${esc(editing?(editing.title||''):'')}">
+      </label>
+      <label style="margin-top:10px">Колонка
+        <select id="cdStatus">
+          <option value="plan"${initStatus==='plan'?' selected':''}>План</option>
+          <option value="doing"${initStatus==='doing'?' selected':''}>Делаю</option>
+          <option value="done"${initStatus==='done'?' selected':''}>Готово</option>
+        </select>
+      </label>
+      <div class="cd-steps-title">Шаги</div>
+      <div id="cdSteps" class="cd-steps"></div>
+      <div class="bsub-add" style="margin-top:8px">
+        <input id="cdNewStep" placeholder="Добавить шаг...">
+        <button class="btn ghost small" id="cdAddStep" type="button">+ шаг</button>
+      </div>
+      <div class="row" style="margin-top:14px;justify-content:space-between;flex-wrap:wrap;gap:8px">
+        <div class="row">${editing ? `<button class="btn danger small" id="cdDelete" type="button">Удалить карточку</button>` : ''}</div>
+        <div class="row">
+          <button class="btn ghost" id="cdCancel" type="button">Отмена</button>
+          <button class="btn primary" id="cdSave" type="button" style="min-width:140px">${editing?'Сохранить':'Создать'}</button>
+        </div>
+      </div>
+    </div></div>`;
+    function renderSteps(){
+      $('cdSteps').innerHTML = stepList.length ? stepList.map((s,i)=>`
+        <div class="cd-step">
+          <input type="checkbox" data-cd-step-done="${i}" ${s.done?'checked':''} style="width:auto">
+          <input data-cd-step-title="${i}" value="${esc(s.title)}">
+          <button class="btn ghost small" data-cd-step-del="${i}" type="button" title="Убрать шаг">×</button>
+        </div>`).join('') : '<div class="muted small">Пока нет шагов. Можно добавить ниже или оставить пустым.</div>';
+      $('cdSteps').addEventListener('input', e=>{
+        const t=e.target.closest('[data-cd-step-title]'); if(t){ stepList[Number(t.dataset.cdStepTitle)].title = t.value; }
+      });
+      $('cdSteps').addEventListener('change', e=>{
+        const c=e.target.closest('[data-cd-step-done]'); if(c){ stepList[Number(c.dataset.cdStepDone)].done = c.checked; }
+      });
+      $('cdSteps').addEventListener('click', e=>{
+        const b=e.target.closest('[data-cd-step-del]'); if(!b) return;
+        stepList.splice(Number(b.dataset.cdStepDel),1); renderSteps();
+      });
+    }
+    function addStepFromInput(){
+      const inp=$('cdNewStep'); const t=inp.value.trim(); if(!t) return;
+      stepList.push({ id:uid(), title:t, done:false });
+      inp.value=''; renderSteps(); inp.focus();
+    }
+    renderSteps();
+    $('cdAddStep').addEventListener('click', addStepFromInput);
+    $('cdNewStep').addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); addStepFromInput(); } });
+    const close = ()=>{ cardDialogOpen=false; dayDialogReset=null; $('modalRoot').innerHTML=''; };
+    dayDialogReset = ()=>{ cardDialogOpen=false; };
+    $('cdClose').addEventListener('click',close);
+    $('cdCancel').addEventListener('click',close);
+    $('modalBackdrop').addEventListener('click',e=>{ if(e.target.id==='modalBackdrop') close(); });
+    $('cdTitle').focus();
+    $('cdSave').addEventListener('click',()=>{
+      const title=$('cdTitle').value.trim();
+      if(!title){ notify('Введите название'); $('cdTitle').focus(); return; }
+      // пустые шаги не сохраняем
+      const cleanSteps = stepList.filter(s=>(s.title||'').trim()).map(s=>({ id:s.id||uid(), title:s.title.trim(), done:!!s.done }));
+      if(editing){
+        editing.title=title; editing.status=$('cdStatus').value; editing.subtasks=cleanSteps;
+        close(); commit(); notify('Карточка обновлена');
+      } else {
+        state.board.push({ id:uid(), title, status:$('cdStatus').value, subtasks:cleanSteps });
+        close(); commit(); notify('Карточка создана');
+      }
+    });
+    if(editing){
+      $('cdDelete').addEventListener('click', async()=>{
+        if(await askConfirm('Удалить карточку «'+editing.title+'»?','Удалить карточку')){
+          state.board = state.board.filter(c=>c.id!==editing.id);
+          close(); commit(); notify('Карточка удалена');
+        }
+      });
+    }
+  }
+
   // доска: табы-колонки и добавление карточки
   $('boardTabs').addEventListener('click', e=>{
     const b=e.target.closest('[data-board-col]'); if(!b) return;
     boardCol = b.dataset.boardCol; renderBoard();
   });
-  $('boardAdd').addEventListener('click', async()=>{
-    const title = await askPrompt('Что за увлечение или дело? (например, Бегать по утрам)','','Новая карточка');
-    if(!title || !title.trim()) return;
-    ensureBoard();
-    state.board.push({ id:uid(), title:title.trim(), status:boardCol, subtasks:[] });
-    commit(); notify('Карточка добавлена');
-  });
+  $('boardAdd').addEventListener('click', ()=>openCardDialog());
 
   // ---------- защита от двойного добавления ----------
   // Блокирует повторный submit и повторный тап по кнопке, пока не истечёт окно.
@@ -2656,6 +2768,20 @@
       const card = ensureBoard().find(c=>c.id===bMove.dataset.boardId);
       if(card){ card.status = bMove.dataset.boardMove; commit(); }
     }
+    // «+ добавить шаг» — открывает поле ввода прямо в карточке
+    const bShowAdd=e.target.closest('[data-board-showadd]');
+    if(bShowAdd){
+      const cardId=bShowAdd.dataset.boardShowadd;
+      const card = ensureBoard().find(c=>c.id===cardId);
+      if(card){
+        const row = bShowAdd.parentElement; // .bsub-add-row
+        row.innerHTML = `<input class="bcard-step-input" placeholder="Название шага..." data-board-newsub="${cardId}"><button class="btn ghost small" data-board-addsub="${cardId}" type="button">Добавить</button><button class="btn ghost small" data-board-cancelstep type="button">✕</button>`;
+        const inp = row.querySelector('input'); inp.focus();
+        inp.addEventListener('keydown', e=>{ if(e.key==='Enter'){ e.preventDefault(); row.querySelector('[data-board-addsub]').click(); } });
+      }
+    }
+    const bCancelStep=e.target.closest('[data-board-cancelstep]');
+    if(bCancelStep){ renderBoard(); }
     const bAddSub=e.target.closest('[data-board-addsub]');
     if(bAddSub){
       const card = ensureBoard().find(c=>c.id===bAddSub.dataset.boardAddsub);
@@ -2681,6 +2807,8 @@
         commit(); notify('Карточка удалена');
       }
     }
+    const bEdit=e.target.closest('[data-board-edit]');
+    if(bEdit){ openCardDialog(bEdit.dataset.boardEdit); }
 
     if(restIdx!==undefined){
       const b=readBackups()[Number(restIdx)];
