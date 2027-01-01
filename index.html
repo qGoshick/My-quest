@@ -272,6 +272,17 @@
   .norm-hint{margin-top:10px;padding:10px 12px;border-radius:12px;background:var(--brand-soft);font-size:14px;color:var(--info-ink)}
   .norm-hint.ok{background:var(--ok-soft);color:var(--ok)}
   .norm-hint b{font-size:15px}
+  /* неделя: пн–вс */
+  .week-strip{display:grid;grid-template-columns:repeat(7,1fr);gap:6px}
+  .week-day{border:1px solid var(--line);border-radius:12px;padding:8px 4px;text-align:center;min-width:0}
+  .week-day.has-shift{background:var(--brand-soft);border-color:var(--brand)}
+  .week-day.today{box-shadow:0 0 0 2px var(--brand) inset}
+  .week-day.past{opacity:.5}
+  .week-dow{font-size:11px;color:var(--muted);font-weight:700}
+  .week-num{font-size:15px;font-weight:700;margin-top:2px}
+  .week-h{font-size:11px;color:var(--brand);font-weight:700;min-height:14px;font-variant-numeric:tabular-nums}
+  /* подсказка об отдыхе */
+  .rest-hint{padding:10px 12px;border-radius:12px;background:var(--warn-soft);color:var(--warn-ink);font-size:14px;font-weight:600}
 
   /* калькулятор расходов */
   .calc-result{margin-top:14px;padding:12px 14px;border-radius:14px;background:var(--brand-soft);border:1px solid var(--info-line);color:var(--info-ink)}
@@ -690,6 +701,10 @@
       <div class="grid cards" id="workKpis"></div>
 
       <div class="card" style="margin-top:14px" id="normGoal"></div>
+
+      <div class="card" style="margin-top:14px" id="workWeekPlan"></div>
+
+      <div class="card" style="margin-top:14px;display:none" id="restHint"></div>
 
       <div class="card" style="margin-top:14px">
         <h3>Добавить смену</h3>
@@ -2131,6 +2146,25 @@
   }
 
   // ---------- работа ----------
+  // правило отдыха: если вчера/сегодня была долгая смена — подсказка отдохнуть
+  function renderRestHint(){
+    const box=$('restHint'); if(!box) return;
+    const today = todayISO();
+    const yest = (()=>{ const d=new Date(today+'T00:00:00'); d.setDate(d.getDate()-1); return localISO(d); })();
+    const todayShifts = state.shifts.filter(s=>s.date===today);
+    const yestShifts = state.shifts.filter(s=>s.date===yest);
+    const yestHours = yestShifts.reduce((s,x)=>s+shiftHours(x),0);
+    const todayHours = todayShifts.reduce((s,x)=>s+shiftHours(x),0);
+    let text='';
+    if(yestHours>=12) text='Вчера была долгая смена ('+yestHours.toFixed(1)+' ч) — сегодня лучше отдохнуть.';
+    else if(todayHours>=12) text='Сегодня долгая смена ('+todayHours.toFixed(1)+' ч) — завтра лучше без смены.';
+    else if(yestHours>0 && todayHours>0) text='Две смены подряд — не забудь про отдых.';
+    if(text){
+      box.style.display='';
+      box.innerHTML = `<div class="rest-hint">${esc(text)}</div>`;
+    } else box.style.display='none';
+  }
+
   function renderWork(){
     const m=$('workMonth').value || monthISO();
     const shifts=state.shifts.filter(s=>s.date.slice(0,7)===m).sort((a,b)=>(a.date+a.start).localeCompare(b.date+b.start));
@@ -2164,7 +2198,45 @@
     if(box){
       if(norm<=0){
         box.innerHTML='<h3>Норма часов</h3><div class="empty">Укажите норму часов в Настройках.</div>';
+        const wk=$('workWeekPlan'); if(wk) wk.innerHTML='';
       }else{
+        // ---- неделя: что стоит и что ещё нужно ----
+        const wkBox=$('workWeekPlan');
+        if(wkBox){
+          const now = new Date();
+          const dow = (now.getDay()+6)%7; // 0=пн
+          const monday = new Date(now.getFullYear(), now.getMonth(), now.getDate()-dow);
+          const dows=['пн','вт','ср','чт','пт','сб','вс'];
+          const days=[]; let weekHours=0;
+          const nowIso = todayISO();
+          for(let i=0;i<7;i++){
+            const d=new Date(monday); d.setDate(monday.getDate()+i);
+            const iso=localISO(d);
+            const dayShifts = state.shifts.filter(s=>s.date===iso);
+            const h = dayShifts.reduce((s,x)=>s+shiftHours(x),0);
+            weekHours += h;
+            const isToday = iso===nowIso;
+            const isPast = iso<nowIso;
+            days.push({ iso, dow:dows[i], num:d.getDate(), h, count:dayShifts.length, isToday, isPast });
+          }
+          const restDays = days.filter(d=>d.count===0 && !d.isPast).length;
+          const weekNeedHours = norm>0 && !normReached ? Math.max(0, hoursLeft) : 0;
+          const weeksLeft = daysLeftInM>0 ? Math.ceil(daysLeftInM/7) : 1;
+          const perWeek = weeksLeft>0 ? weekNeedHours/weeksLeft : 0;
+          wkBox.innerHTML = `
+            <h3 style="margin:0 0 8px">Неделя</h3>
+            <div class="week-strip">${days.map(d=>`
+              <div class="week-day${d.isToday?' today':''}${d.isPast?' past':''}${d.h?' has-shift':''}">
+                <div class="week-dow">${d.dow}</div>
+                <div class="week-num">${d.num}</div>
+                <div class="week-h">${d.h?d.h.toFixed(0)+' ч':''}</div>
+              </div>`).join('')}</div>
+            <div class="week-hint muted small" style="margin-top:8px">
+              На этой неделе: <b>${weekHours.toFixed(1)} ч</b>${weekNeedHours>0?` · до нормы осталось ${weekNeedHours.toFixed(1)} ч — по ~${perWeek.toFixed(0)} ч/нед.`:''}
+              ${restDays>0?` · свободных дней: ${restDays}`:' · все дни заняты'}
+            </div>`;
+        }
+
         box.innerHTML=`
           <div class="row spread" style="align-items:baseline">
             <h3 style="margin:0">Норма часов</h3>
@@ -2179,6 +2251,7 @@
           </div>`;
       }
     }
+    renderRestHint();
 
     // смены за месяц — карточками-строками + итог
     if(shifts.length){
